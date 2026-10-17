@@ -52,6 +52,7 @@ Recordings, `data/`, model weights, `.env`, `*.wav`, `lancedb/`.
 | pyannote.audio | 4.0.7 (extra) | `Pipeline.from_pretrained(id, token=)` may return None. `pipeline({"waveform": (1,n) tensor, "sample_rate": sr}, num_speakers/min_speakers/max_speakers, hook=ProgressHook())` returns a `DiarizeOutput` with `.exclusive_speaker_diarization` (Annotation). The default model is `pyannote/speaker-diarization-community-1`. Gated repos raise `huggingface_hub.errors.HfHubHTTPError`. Pass a waveform dict so torchcodec (which needs FFmpeg shared DLLs) is never used. |
 | torch | 2.14.1+cpu | Base dependency (sentence-transformers needs it), from the pytorch-cpu index via `[tool.uv.sources]`. torchaudio 2.11.0 is pinned in the diarize extra. |
 | lancedb | 0.40.0 | `lancedb.connect(dir)`, `db.list_tables().tables`, `db.create_table(name, data=rows)`, `tbl.delete(where)`, `tbl.add(rows)`. FTS: `tbl.create_index("text", config=lancedb.index.FTS(), replace=True)` (`create_fts_index` is DEPRECATED). Rebuild FTS after adds. Search: `tbl.search(vec, query_type="vector")` returns `_distance`; `tbl.search(str, query_type="fts")` returns `_score`; `.where(sql, prefilter=True).limit(n).to_list()`. |
+| opencv-python-headless | 5.0.0.93 | OpenCV **5**. `VideoCapture(path)`; `grab()` then `get(CAP_PROP_POS_MSEC)` gives the grabbed frame's PTS; `retrieve()` decodes it. Audio-only files report `isOpened() == False`. Use `imencode` + `write_bytes`, since `imwrite` fails on non-ASCII Windows paths. SSIM and pHash are implemented in-house (no scikit-image/imagehash); SSIM was cross-checked against skimage to within 0.002. |
 | sentence-transformers | 6.1.0 | `SentenceTransformer(name, device="cpu").encode(texts, prompt=, batch_size=, normalize_embeddings=True)`. The BGE query instruction is passed explicitly via `index.query_prompt`. |
 
 ## Known pitfalls (handle proactively)
@@ -71,7 +72,7 @@ Recordings, `data/`, model weights, `.env`, `*.wav`, `lancedb/`.
 - [x] M4 Diarization + word-level merge
 - [x] M5 Chunking
 - [x] M6 Index + hybrid search (RRF)
-- [ ] M7 Slide snapshots
+- [x] M7 Slide snapshots
 - [ ] M8 Exam alerts
 - [ ] M9 Streamlit UI
 - [ ] M10 Polish (README, LICENSE, CI)

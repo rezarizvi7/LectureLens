@@ -12,10 +12,15 @@ from lecturelens.config import Settings, load_settings
 
 HAS_FFMPEG = shutil.which("ffmpeg") is not None
 
-# Three solid-color "slides" (red, green, blue) over a 440 Hz tone.
-SLIDE_COLORS = ("red", "green", "blue")
+# Three structurally different "slides" over a 440 Hz tone. Solid colors are not enough:
+# red and green are almost the same in grayscale. drawbox/drawgrid need no fonts (CI-safe).
+SLIDE_FILTERS = (
+    "drawbox=x=20:y=20:w=120:h=80:color=black:t=fill",
+    "drawbox=x=180:y=140:w=120:h=80:color=navy:t=fill",
+    "drawgrid=w=40:h=40:t=4:c=black",
+)
 SLIDE_SECONDS = 8
-CLIP_SECONDS = SLIDE_SECONDS * len(SLIDE_COLORS)
+CLIP_SECONDS = SLIDE_SECONDS * len(SLIDE_FILTERS)
 
 
 def pytest_collection_modifyitems(config, items):
@@ -25,6 +30,11 @@ def pytest_collection_modifyitems(config, items):
     for item in items:
         if "ffmpeg" in item.keywords:
             item.add_marker(skip)
+
+
+@pytest.fixture(scope="session")
+def slide_seconds() -> int:
+    return SLIDE_SECONDS
 
 
 @pytest.fixture(scope="session")
@@ -38,10 +48,11 @@ def sample_video(tmp_path_factory) -> Path:
         pytest.skip("ffmpeg not on PATH")
     out = tmp_path_factory.mktemp("fixtures") / "sample.mp4"
     inputs: list[str] = []
-    for color in SLIDE_COLORS:
-        inputs += ["-f", "lavfi", "-i", f"color=c={color}:s=320x240:r=10:d={SLIDE_SECONDS}"]
+    for draw in SLIDE_FILTERS:
+        src = f"color=c=white:s=320x240:r=10:d={SLIDE_SECONDS},{draw}"
+        inputs += ["-f", "lavfi", "-i", src]
     inputs += ["-f", "lavfi", "-i", f"sine=frequency=440:sample_rate=44100:duration={CLIP_SECONDS}"]
-    n = len(SLIDE_COLORS)
+    n = len(SLIDE_FILTERS)
     concat = "".join(f"[{i}:v]" for i in range(n)) + f"concat=n={n}:v=1:a=0[v]"
     cmd = [
         "ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error", "-y",

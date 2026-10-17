@@ -65,11 +65,13 @@ class IndexSettings(BaseModel):
 
 
 class SlideSettings(BaseModel):
+    enabled: bool = True
     sample_fps: float = 1.0
     downscale_width: int = 320
     ssim_threshold: float = 0.90
     min_gap_seconds: float = 5.0
     phash_max_distance: int = 6
+    require_stable: bool = True
     crop: tuple[float, float, float, float] | None = None
 
     @field_validator("crop")

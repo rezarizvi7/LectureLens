@@ -9,10 +9,14 @@ from lecturelens import embed
 from lecturelens.config import Settings
 from lecturelens.paths import VideoPaths, compute_video_id, read_json, write_json_atomic
 from lecturelens.pipeline import load_manifest, run_stage, save_manifest
-from lecturelens.stages import audio, chunk, diarize, merge, transcribe
+from lecturelens.stages import audio, chunk, diarize, merge, slides, transcribe
 from lecturelens.stages import index as index_stage
 
 log = logging.getLogger(__name__)
+
+
+def _mtime_ns(path: Path) -> int:
+    return path.stat().st_mtime_ns if path.exists() else 0
 
 
 def ingest(video: Path, settings: Settings, *, force: bool = False) -> VideoPaths:
@@ -87,9 +91,12 @@ def ingest(video: Path, settings: Settings, *, force: bool = False) -> VideoPath
 
     run_stage("chunk", paths, paths.chunks, _chunk, force=force, inputs=[paths.merged])
 
+    def _chunks() -> list[dict]:
+        return read_json(paths.chunks)["chunks"]
+
     # --- index ---------------------------------------------------------------
     def _index():
-        chunks = read_json(paths.chunks)["chunks"]
+        chunks = _chunks()
         try:
             result = index_stage.index_video(video_id, chunks, settings.data_dir, settings.index)
         finally:
@@ -103,4 +110,23 @@ def ingest(video: Path, settings: Settings, *, force: bool = False) -> VideoPath
     ):
         paths.index_marker.unlink()  # the shared DB was deleted; re-index this video
     run_stage("index", paths, paths.index_marker, _index, force=force, inputs=[paths.chunks])
+
+    # --- slides --------------------------------------------------------------
+    if settings.slides.enabled:
+
+        def _slides():
+            result = slides.extract_slides(video, paths.frames, settings.slides, duration)
+            result["slides"] = slides.link_chunks(result["slides"], _chunks())
+            write_json_atomic(paths.slides, result)
+            return {"slides": len(result["slides"])}
+
+        ran = run_stage("slides", paths, paths.slides, _slides, force=force)
+        if not ran and _mtime_ns(paths.chunks) > _mtime_ns(paths.slides):
+            # Chunks changed since detection: re-link cheaply, no re-detection.
+            data = read_json(paths.slides)
+            data["slides"] = slides.link_chunks(data["slides"], _chunks())
+            write_json_atomic(paths.slides, data)
+            log.info("slides       re-linked to new chunks")
+    else:
+        log.info("slides       off")
     return paths

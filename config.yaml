@@ -47,11 +47,13 @@ index:
   rrf_k: 60
 
 slides:
+  enabled: true           # --no-slides to skip; audio-only files are skipped automatically
   sample_fps: 1.0
   downscale_width: 320
   ssim_threshold: 0.90    # save a frame when SSIM vs last SAVED frame drops below this
   min_gap_seconds: 5.0
   phash_max_distance: 6   # treat frames this close as duplicates
+  require_stable: true    # a change must hold for one more sample (skips mid-transition frames)
   crop: null              # [x, y, w, h] as fractions of the frame, e.g. [0.0, 0.0, 0.75, 1.0]
 
 alerts:

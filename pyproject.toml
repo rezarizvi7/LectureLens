@@ -9,6 +9,7 @@ dependencies = [
     "faster-whisper==1.2.1",
     "lancedb==0.40.0",
     "numpy==2.4.6",
+    "opencv-python-headless==5.0.0.93",
     "pydantic==2.14.1",
     "pydantic-settings==2.15.0",
     "pyyaml==6.0.3",

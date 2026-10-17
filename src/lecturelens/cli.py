@@ -66,6 +66,9 @@ def ingest(
     num_speakers: Annotated[int | None, typer.Option(help="Exact speaker count hint.")] = None,
     min_speakers: Annotated[int | None, typer.Option(help="Minimum speakers hint.")] = None,
     max_speakers: Annotated[int | None, typer.Option(help="Maximum speakers hint.")] = None,
+    slides: Annotated[
+        bool | None, typer.Option("--slides/--no-slides", help="Slide snapshots (default on).")
+    ] = None,
     whisper_model: Annotated[
         str | None, typer.Option(help="Override transcribe.model, e.g. tiny.en.")
     ] = None,
@@ -89,7 +92,8 @@ def ingest(
         }
     )
     tr = s.transcribe.model_copy(update={"model": whisper_model} if whisper_model else {})
-    settings = s.model_copy(update={"diarize": dia, "transcribe": tr})
+    sl = s.slides.model_copy(update={"enabled": slides} if slides is not None else {})
+    settings = s.model_copy(update={"diarize": dia, "transcribe": tr, "slides": sl})
 
     try:
         paths = run_ingest(video, settings, force=force)
