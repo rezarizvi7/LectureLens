@@ -16,6 +16,14 @@ log = logging.getLogger(__name__)
 
 SNIPPET_CHARS = 280
 VIDEO_ID_RE = re.compile(r"^[0-9a-f]+$")
+# Words too common to anchor a snippet on.
+_STOPWORDS_TEXT = (
+    "the and for are but not you all any can her was one our out his has had how its may "
+    "new now old see two way who did get let put say she too use what when where which "
+    "will with would this that there their them they then than from have been were into "
+    "about does just like some such only also very more most other over your"
+)
+STOPWORDS = frozenset(_STOPWORDS_TEXT.split())
 
 
 @dataclass
@@ -50,13 +58,30 @@ def fts_query(text: str) -> str:
     return " ".join(re.findall(r"\w+", text))
 
 
+def _best_anchor(lower: str, terms: list[str], width: int) -> int | None:
+    """Offset of the term occurrence whose window holds the most distinct query terms."""
+    hits = [(m.start(), t) for t in terms for m in re.finditer(rf"\b{re.escape(t)}", lower)]
+    if not hits:
+        return None
+    best_pos, best_score = None, -1
+    for pos, _ in sorted(hits):
+        lo, hi = pos - width // 3, pos - width // 3 + width
+        score = len({t for p, t in hits if lo <= p < hi})
+        if score > best_score:
+            best_pos, best_score = pos, score
+    return best_pos
+
+
 def make_snippet(text: str, query: str, width: int = SNIPPET_CHARS) -> str:
-    terms = [t for t in re.findall(r"\w+", query.lower()) if len(t) > 2]
-    lower = text.lower()
-    hits = [lower.find(t) for t in terms if lower.find(t) >= 0]
-    if not hits or len(text) <= width:
-        return text if len(text) <= width else text[:width].rsplit(" ", 1)[0] + " ..."
-    center = min(hits)
+    if len(text) <= width:
+        return text
+    terms = [
+        t for t in dict.fromkeys(re.findall(r"\w+", query.lower()))
+        if len(t) > 2 and t not in STOPWORDS
+    ]  # fmt: skip
+    center = _best_anchor(text.lower(), terms, width)
+    if center is None:
+        return text[:width].rsplit(" ", 1)[0] + " ..."
     start = max(0, center - width // 3)
     end = min(len(text), start + width)
     start = max(0, end - width)

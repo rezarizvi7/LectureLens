@@ -14,15 +14,11 @@ from lecturelens.paths import (
     read_json,
     write_json_atomic,
 )
-from lecturelens.pipeline import load_manifest, run_stage, save_manifest
+from lecturelens.pipeline import load_manifest, run_stage, save_manifest, stage_seq
 from lecturelens.stages import alerts, audio, chunk, diarize, merge, slides, transcribe
 from lecturelens.stages import index as index_stage
 
 log = logging.getLogger(__name__)
-
-
-def _mtime_ns(path: Path) -> int:
-    return path.stat().st_mtime_ns if path.exists() else 0
 
 
 def ingest(video: Path, settings: Settings, *, force: bool = False) -> VideoPaths:
@@ -64,7 +60,7 @@ def ingest(video: Path, settings: Settings, *, force: bool = False) -> VideoPath
         paths.transcript,
         _transcribe,
         force=force,
-        inputs=[paths.audio],
+        after=["audio"],
         # Device/threads don't change the text, so they don't invalidate the cache.
         fingerprint=fingerprint(
             settings.transcribe.model_dump(exclude={"device", "compute_type", "cpu_threads"})
@@ -86,7 +82,7 @@ def ingest(video: Path, settings: Settings, *, force: bool = False) -> VideoPath
             paths.diarization,
             _diarize,
             force=force,
-            inputs=[paths.audio],
+            after=["audio"],
             fingerprint=fingerprint(
                 settings.diarize.model_dump(exclude={"enabled", "cpu_realtime_factor"})
             ),
@@ -107,7 +103,7 @@ def ingest(video: Path, settings: Settings, *, force: bool = False) -> VideoPath
         paths.merged,
         _merge,
         force=force,
-        inputs=[paths.transcript, paths.diarization],
+        after=["transcribe", "diarize"],
     )
 
     # --- chunk ---------------------------------------------------------------
@@ -122,7 +118,7 @@ def ingest(video: Path, settings: Settings, *, force: bool = False) -> VideoPath
         paths.chunks,
         _chunk,
         force=force,
-        inputs=[paths.merged],
+        after=["merge"],
         fingerprint=fingerprint(settings.chunk.model_dump()),
     )
 
@@ -150,7 +146,7 @@ def ingest(video: Path, settings: Settings, *, force: bool = False) -> VideoPath
         paths.index_marker,
         _index,
         force=force,
-        inputs=[paths.chunks],
+        after=["chunk"],
         fingerprint=fingerprint(settings.index.embedding_model),
     )
 
@@ -161,7 +157,7 @@ def ingest(video: Path, settings: Settings, *, force: bool = False) -> VideoPath
             result = slides.extract_slides(video, paths.frames, settings.slides, duration)
             result["slides"] = slides.link_chunks(result["slides"], _chunks())
             write_json_atomic(paths.slides, result)
-            return {"slides": len(result["slides"])}
+            return {"slides": len(result["slides"]), "linked_chunk_seq": stage_seq(paths, "chunk")}
 
         ran = run_stage(
             "slides",
@@ -171,11 +167,16 @@ def ingest(video: Path, settings: Settings, *, force: bool = False) -> VideoPath
             force=force,
             fingerprint=fingerprint(settings.slides.model_dump(exclude={"enabled"})),
         )
-        if not ran and _mtime_ns(paths.chunks) > _mtime_ns(paths.slides):
+        manifest = load_manifest(paths)
+        record = manifest["stages"].get("slides", {})
+        chunk_seq = stage_seq(paths, "chunk")
+        if not ran and chunk_seq is not None and chunk_seq != record.get("linked_chunk_seq"):
             # Chunks changed since detection: re-link cheaply, no re-detection.
             data = read_json(paths.slides)
             data["slides"] = slides.link_chunks(data["slides"], _chunks())
             write_json_atomic(paths.slides, data)
+            record["linked_chunk_seq"] = chunk_seq
+            save_manifest(paths, manifest)
             log.info("slides       re-linked to new chunks")
     else:
         log.info("slides       off")
@@ -198,7 +199,7 @@ def ingest(video: Path, settings: Settings, *, force: bool = False) -> VideoPath
         paths.alerts,
         _alerts,
         force=force,
-        inputs=[paths.merged, paths.chunks],
+        after=["merge", "chunk"],
         fingerprint=fingerprint(settings.alerts.model_dump()),
     )
     return paths

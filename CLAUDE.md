@@ -9,9 +9,10 @@ Windows 11, i3-1005G1 (2C/4T), **3.7 GB RAM, CPU-only**. The defaults have to ru
 - Load one model at a time and free it before the next stage. Stream frames. The Streamlit UI runs ingest in a subprocess.
 
 ## Commands
-The repo sits in OneDrive, so keep the venv outside it:
+The repo sits in OneDrive, so the venv and data live outside it. Don't put them under %LOCALAPPDATA%: the Claude desktop app is MSIX-packaged, so its AppData writes are virtualized into `AppData\Local\Packages\Claude_*\LocalCache` and the owner's own terminal can't see them.
 ```powershell
-$env:UV_PROJECT_ENVIRONMENT = "$env:LOCALAPPDATA\lecturelens\.venv"
+$env:UV_PROJECT_ENVIRONMENT = "C:\Users\jungl\.venvs\lecturelens"   # data dir comes from .env
+uv run lecturelens ui        # web UI on http://localhost:8501
 uv sync                      # base install
 uv sync --extra diarize      # + pyannote (CPU torch)
 uv sync --extra llm          # + anthropic SDK for the optional exam-alert LLM filter
@@ -28,8 +29,9 @@ If tools are missing from PATH in a fresh shell, refresh it with
 - All tunables go in `config.yaml` and `config.py` (pydantic-settings). No magic numbers in code. Env override: `LECTURELENS_<SECTION>__<KEY>`.
 - Precedence: kwargs > env > .env > config.yaml > defaults. `HF_TOKEN` is read from env/.env and is never logged.
 - Use `logging`, never print (ruff T20 enforces this). Use `logging_setup.make_progress()` for long stages.
-- Staleness: `run_stage(inputs=[...])` reruns a stage when an input is newer than its output (make-style), so enabling diarization later rebuilds merge and everything after it.
-- Stage fingerprints: `run_stage(fingerprint=...)` stores a hash of the stage's settings in manifest.json, and a changed config reruns that stage (and, via mtimes, everything downstream).
+- Staleness: each completed stage gets a monotonic `seq` in manifest.json. `run_stage(after=["chunk", ...])` reruns a stage when an upstream stage has a higher seq, so enabling diarization later rebuilds merge and everything after it. File mtimes are deliberately NOT used, because copying the data folder would trigger re-transcription.
+- Stage fingerprints: `run_stage(fingerprint=...)` stores a hash of the stage's settings, so a changed config reruns that stage and, through seq, everything downstream.
+- The UI never passes file paths to `st.video`, which would read the whole file into RAM. `mediaserver.py` serves registered files from 127.0.0.1 with HTTP Range support.
 - The LLM can only REMOVE alerts. Any LLM failure keeps the phrase-based alerts unchanged.
 - Speaker display names live in speakers.json and are applied at display time, never baked into outputs.
 - Each stage writes to `data/<video_id>/` and is skipped when its output exists, unless `--force` is passed. video_id = hash of the file contents.
@@ -39,7 +41,7 @@ If tools are missing from PATH in a fresh shell, refresh it with
 - No LangChain or LlamaIndex unless a milestone clearly needs one. Explain why first.
 
 ## Demo / manual testing
-`$LOCALAPPDATA/lecturelens/demo/demo_lecture.mp4` is a 78 s synthetic lecture (Windows SAPI voices David and Zira, three text slides). Rebuilding it: see `scripts/make_demo.ps1` (M10).
+`C:\Users\jungl\LectureLensData\recordings\demo_lecture.mp4` (data dir `C:\Users\jungl\LectureLensData`) is a 78 s synthetic lecture (Windows SAPI voices David and Zira, three text slides). Rebuilding it: see `scripts/make_demo.ps1` (M10).
 
 ## Never commit
 Recordings, `data/`, model weights, `.env`, `*.wav`, `lancedb/`.
@@ -57,6 +59,7 @@ Recordings, `data/`, model weights, `.env`, `*.wav`, `lancedb/`.
 | lancedb | 0.40.0 | `lancedb.connect(dir)`, `db.list_tables().tables`, `db.create_table(name, data=rows)`, `tbl.delete(where)`, `tbl.add(rows)`. FTS: `tbl.create_index("text", config=lancedb.index.FTS(), replace=True)` (`create_fts_index` is DEPRECATED). Rebuild FTS after adds. Search: `tbl.search(vec, query_type="vector")` returns `_distance`; `tbl.search(str, query_type="fts")` returns `_score`; `.where(sql, prefilter=True).limit(n).to_list()`. |
 | opencv-python-headless | 5.0.0.93 | OpenCV **5**. `VideoCapture(path)`; `grab()` then `get(CAP_PROP_POS_MSEC)` gives the grabbed frame's PTS; `retrieve()` decodes it. Audio-only files report `isOpened() == False`. Use `imencode` + `write_bytes`, since `imwrite` fails on non-ASCII Windows paths. SSIM and pHash are implemented in-house (no scikit-image/imagehash); SSIM was cross-checked against skimage to within 0.002. |
 | anthropic | 1.15.0 (extra) | Built on `httpx2`. `client.beta.messages.create(model, max_tokens, betas=["server-side-fallback-2026-07-01"], fallbacks="default", output_config={"effort": "low", "format": {"type": "json_schema", "schema": ...}})`. Check `stop_reason == "refusal"` before reading content. Default model `claude-opus-5-5` (configurable). Errors: `AuthenticationError`, `PermissionDeniedError`, `NotFoundError`, `RateLimitError`, `APIStatusError`, `APIConnectionError`. |
+| streamlit | 1.66.0 | `st.video(url, start_time=int, autoplay=)`. A str path is read fully into memory (`memory_media_file_storage._read_file`), so pass a URL. `st.image(..., width="stretch")` (`use_container_width` is deprecated). `st.button(type="tertiary", width=)`. Markdown badges `:red-badge[...]`. |
 | sentence-transformers | 6.1.0 | `SentenceTransformer(name, device="cpu").encode(texts, prompt=, batch_size=, normalize_embeddings=True)`. The BGE query instruction is passed explicitly via `index.query_prompt`. |
 
 ## Known pitfalls (handle proactively)
@@ -78,5 +81,5 @@ Recordings, `data/`, model weights, `.env`, `*.wav`, `lancedb/`.
 - [x] M6 Index + hybrid search (RRF)
 - [x] M7 Slide snapshots
 - [x] M8 Exam alerts
-- [ ] M9 Streamlit UI
+- [x] M9 Streamlit UI
 - [ ] M10 Polish (README, LICENSE, CI)

@@ -45,5 +45,17 @@ def test_snippet_centers_on_match():
     assert len(snip) <= 130
 
 
+def test_snippet_ignores_stopwords_and_prefers_dense_matches():
+    text = (
+        "What we will do today is the intro. "
+        + "filler " * 60
+        + "the knapsack recurrence is on the exam so learn it. "
+        + "tail " * 60
+    )
+    snip = make_snippet(text, "what will be on the exam knapsack", width=120)
+    assert "knapsack" in snip and "exam" in snip
+    assert "intro" not in snip
+
+
 def test_snippet_short_text_unchanged():
     assert make_snippet("short text", "nothing") == "short text"

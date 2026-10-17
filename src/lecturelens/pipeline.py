@@ -24,11 +24,28 @@ def save_manifest(paths: VideoPaths, manifest: dict[str, Any]) -> None:
     write_json_atomic(paths.manifest, manifest)
 
 
-def _mtime(path: Path) -> int:
-    """Directories (e.g. frames/) count as their newest entry."""
-    if path.is_dir():
-        return max((p.stat().st_mtime_ns for p in path.iterdir()), default=path.stat().st_mtime_ns)
-    return path.stat().st_mtime_ns
+def stage_seq(paths: VideoPaths, name: str) -> int | None:
+    return load_manifest(paths)["stages"].get(name, {}).get("seq")
+
+
+def stale_reasons(
+    paths: VideoPaths, name: str, after: Iterable[str], fingerprint: str | None
+) -> list[str]:
+    """Why a cached stage must re-run: an upstream stage finished after it, or its
+    settings changed. Uses completion sequence numbers stored in manifest.json, not file
+    mtimes, so copying or moving the data folder never triggers needless re-runs."""
+    stages = load_manifest(paths)["stages"]
+    own = stages.get(name, {})
+    reasons = []
+    if own.get("seq") is not None:
+        for up in after:
+            up_seq = stages.get(up, {}).get("seq")
+            if up_seq is not None and up_seq > own["seq"]:
+                reasons.append(f"{up} is newer")
+    recorded = own.get("fingerprint")
+    if fingerprint is not None and recorded is not None and recorded != fingerprint:
+        reasons.append("settings changed")
+    return reasons
 
 
 def run_stage(
@@ -38,21 +55,18 @@ def run_stage(
     fn: Callable[[], Any],
     *,
     force: bool = False,
-    inputs: Iterable[Path] = (),
+    after: Iterable[str] = (),
     fingerprint: str | None = None,
 ) -> bool:
-    """Run `fn` unless `output` already exists and is newer than its `inputs`.
+    """Run `fn` unless `output` exists and is up to date. Returns True if the stage ran.
 
-    Returns True if the stage ran. `fn` is responsible for writing `output`
-    (atomically). A stage that crashes leaves no output, so the next run resumes
-    from it. An input newer than the output (e.g. diarization added later) makes
-    the stage stale, and that cascades to every stage downstream.
+    `fn` is responsible for writing `output` (atomically). A stage that crashes leaves
+    no output, so the next run resumes from it. `after` names upstream stages: if one of
+    them re-ran (e.g. diarization added later), this stage is stale, and that cascades
+    to every stage downstream.
     """
     if output.exists() and not force:
-        stale = [p.name for p in inputs if p.exists() and _mtime(p) > _mtime(output)]
-        recorded = load_manifest(paths)["stages"].get(name, {}).get("fingerprint")
-        if fingerprint is not None and recorded is not None and recorded != fingerprint:
-            stale.append("settings changed")
+        stale = stale_reasons(paths, name, after, fingerprint)
         if not stale:
             log.info("%-12s skipped (cached: %s)", name, output.name)
             return False
@@ -60,13 +74,16 @@ def run_stage(
 
     log.info("%-12s running", name)
     started = time.perf_counter()
-    info = fn() or {}
+    result = fn()
+    info = result if isinstance(result, dict) else {}
     elapsed = time.perf_counter() - started
     if not output.exists():
         raise RuntimeError(f"stage {name!r} finished without writing {output}")
 
     manifest = load_manifest(paths)
+    manifest["seq"] = manifest.get("seq", 0) + 1
     manifest["stages"][name] = {
+        "seq": manifest["seq"],
         "output": output.name,
         "seconds": round(elapsed, 2),
         "finished_at": datetime.now(UTC).isoformat(timespec="seconds"),

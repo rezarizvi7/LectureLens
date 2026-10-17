@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import threading
 from functools import lru_cache
 
 import numpy as np
@@ -19,10 +20,22 @@ def _load_embedder(model_name: str):
     return SentenceTransformer(model_name, device="cpu")
 
 
+_load_lock = threading.Lock()
+
+
 @lru_cache(maxsize=2)
-def get_embedder(model_name: str):
+def _cached_embedder(model_name: str):
     log.info("loading embedding model %s", model_name)
     return _load_embedder(model_name)
+
+
+def get_embedder(model_name: str):
+    # The lock stops a UI pre-warm thread and a search from loading the model twice.
+    with _load_lock:
+        return _cached_embedder(model_name)
+
+
+get_embedder.cache_clear = _cached_embedder.cache_clear  # type: ignore[attr-defined]
 
 
 def embed_documents(texts: list[str], cfg: IndexSettings) -> np.ndarray:

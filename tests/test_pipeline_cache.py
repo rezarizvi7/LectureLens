@@ -9,27 +9,52 @@ from lecturelens.paths import VideoPaths, read_json
 from lecturelens.pipeline import run_stage
 
 
-def _shift_mtime(path, seconds):
-    st = path.stat()
-    os.utime(path, ns=(st.st_atime_ns, st.st_mtime_ns + int(seconds * 1e9)))
-
-
-def test_newer_input_makes_stage_stale(tmp_path):
+def test_upstream_rerun_makes_stage_stale(tmp_path):
     paths = VideoPaths(tmp_path).ensure()
-    src, out = tmp_path / "in.txt", tmp_path / "out.txt"
-    src.write_text("a")
+    up, down = tmp_path / "up.txt", tmp_path / "down.txt"
     runs = []
 
-    def fn():
-        runs.append(1)
-        out.write_text(src.read_text())
+    def up_fn():
+        up.write_text(str(len(runs)))
 
-    assert run_stage("s", paths, out, fn, inputs=[src]) is True
-    assert run_stage("s", paths, out, fn, inputs=[src]) is False
-    src.write_text("b")
-    _shift_mtime(src, 5)
-    assert run_stage("s", paths, out, fn, inputs=[src]) is True
-    assert out.read_text() == "b" and len(runs) == 2
+    def down_fn():
+        runs.append(1)
+        down.write_text(up.read_text())
+
+    run_stage("up", paths, up, up_fn)
+    assert run_stage("down", paths, down, down_fn, after=["up"]) is True
+    assert run_stage("down", paths, down, down_fn, after=["up"]) is False
+    run_stage("up", paths, up, up_fn, force=True)
+    assert run_stage("down", paths, down, down_fn, after=["up"]) is True
+    assert len(runs) == 2
+
+
+def test_copied_data_folder_is_not_stale(tmp_path):
+    """mtimes change on copy; completion order is kept in manifest.json, so nothing re-runs."""
+    import shutil
+
+    src = VideoPaths(tmp_path / "a").ensure()
+    run_stage("up", src, src.root / "up.txt", lambda: (src.root / "up.txt").write_text("x"))
+    run_stage(
+        "down", src, src.root / "down.txt", lambda: (src.root / "down.txt").write_text("y"),
+        after=["up"],
+    )  # fmt: skip
+    dst = VideoPaths(tmp_path / "b")
+    shutil.copytree(src.root, dst.root)  # copytree preserves mtimes; make them hostile:
+    os.utime(dst.root / "up.txt", (2e9, 2e9))
+    assert run_stage("down", dst, dst.root / "down.txt", lambda: None, after=["up"]) is False
+
+
+def test_settings_change_makes_stage_stale(tmp_path):
+    paths = VideoPaths(tmp_path).ensure()
+    out = tmp_path / "o.txt"
+
+    def fn():
+        out.write_text("x")
+
+    assert run_stage("s", paths, out, fn, fingerprint="aaa") is True
+    assert run_stage("s", paths, out, fn, fingerprint="aaa") is False
+    assert run_stage("s", paths, out, fn, fingerprint="bbb") is True
 
 
 def test_missing_output_after_stage_is_an_error(tmp_path):
@@ -55,7 +80,6 @@ def test_enabling_diarization_later_rebuilds_merge(sample_video, settings, monke
             "hf_token": SecretStr("hf_fake"),
         }
     )
-    _shift_mtime(paths.merged, -10)  # coarse filesystem clocks: make the ordering unambiguous
     ingest(sample_video, s2)
     merged = read_json(paths.merged)
     assert merged["diarized"] is True

@@ -98,6 +98,7 @@ class Settings(BaseSettings):
         env_prefix="LECTURELENS_",
         env_nested_delimiter="__",
         env_file=".env",
+        env_ignore_empty=True,
         extra="ignore",
     )
 

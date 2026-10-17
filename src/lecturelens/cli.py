@@ -188,6 +188,20 @@ def rename_speaker(
     typer.echo(f"{label} -> {name or label}")
 
 
+@app.command()
+def ui(
+    port: Annotated[int, typer.Option(help="Port for the web UI.")] = 8501,
+) -> None:
+    """Open the Streamlit web UI."""
+    import subprocess
+    import sys
+
+    app_path = Path(__file__).with_name("app.py")
+    cmd = [sys.executable, "-m", "streamlit", "run", str(app_path), "--server.port", str(port)]
+    log.info("starting UI on http://localhost:%d", port)
+    raise typer.Exit(subprocess.call(cmd))
+
+
 @app.command("show-config")
 def show_config() -> None:
     """Print the effective configuration (secrets masked)."""
