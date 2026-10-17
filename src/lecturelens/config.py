@@ -88,8 +88,9 @@ class SlideSettings(BaseModel):
 class AlertSettings(BaseModel):
     phrases: list[str] = Field(default_factory=list)
     context_seconds: float = 15.0
+    merge_seconds: float = 10.0
     llm_provider: str | None = None
-    llm_model: str | None = None
+    llm_model: str = "claude-opus-5-5"
 
 
 class Settings(BaseSettings):
@@ -103,6 +104,7 @@ class Settings(BaseSettings):
     data_dir: Path = Path("data")
     log_level: str = "INFO"
     hf_token: SecretStr | None = Field(default=None, validation_alias="HF_TOKEN")
+    anthropic_api_key: SecretStr | None = Field(default=None, validation_alias="ANTHROPIC_API_KEY")
 
     audio: AudioSettings = AudioSettings()
     transcribe: TranscribeSettings = TranscribeSettings()

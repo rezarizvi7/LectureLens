@@ -30,6 +30,9 @@ diarize = [
     "torch==2.14.1",
     "torchaudio==2.11.0",
 ]
+llm = [
+    "anthropic==1.15.0",
+]
 
 [dependency-groups]
 dev = [

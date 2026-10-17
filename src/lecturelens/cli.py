@@ -191,6 +191,8 @@ def rename_speaker(
 @app.command("show-config")
 def show_config() -> None:
     """Print the effective configuration (secrets masked)."""
-    data = state.settings.model_dump(mode="json", exclude={"hf_token"})
-    data["hf_token"] = "set" if state.settings.hf_token else "not set"
+    secrets = ("hf_token", "anthropic_api_key")
+    data = state.settings.model_dump(mode="json", exclude=set(secrets))
+    for key in secrets:
+        data[key] = "set" if getattr(state.settings, key) else "not set"
     typer.echo(yaml.safe_dump(data, sort_keys=False))

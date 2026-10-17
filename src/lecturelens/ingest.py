@@ -7,9 +7,15 @@ from pathlib import Path
 
 from lecturelens import embed
 from lecturelens.config import Settings
-from lecturelens.paths import VideoPaths, compute_video_id, read_json, write_json_atomic
+from lecturelens.paths import (
+    VideoPaths,
+    compute_video_id,
+    fingerprint,
+    read_json,
+    write_json_atomic,
+)
 from lecturelens.pipeline import load_manifest, run_stage, save_manifest
-from lecturelens.stages import audio, chunk, diarize, merge, slides, transcribe
+from lecturelens.stages import alerts, audio, chunk, diarize, merge, slides, transcribe
 from lecturelens.stages import index as index_stage
 
 log = logging.getLogger(__name__)
@@ -52,7 +58,18 @@ def ingest(video: Path, settings: Settings, *, force: bool = False) -> VideoPath
             "segments": len(result["segments"]),
         }
 
-    run_stage("transcribe", paths, paths.transcript, _transcribe, force=force, inputs=[paths.audio])
+    run_stage(
+        "transcribe",
+        paths,
+        paths.transcript,
+        _transcribe,
+        force=force,
+        inputs=[paths.audio],
+        # Device/threads don't change the text, so they don't invalidate the cache.
+        fingerprint=fingerprint(
+            settings.transcribe.model_dump(exclude={"device", "compute_type", "cpu_threads"})
+        ),
+    )
 
     # --- diarize (optional) ----------------------------------------------------
     if settings.diarize.enabled:
@@ -63,7 +80,17 @@ def ingest(video: Path, settings: Settings, *, force: bool = False) -> VideoPath
             write_json_atomic(paths.diarization, result)
             return {"model": result["model"], "speakers": len(result["speakers"])}
 
-        run_stage("diarize", paths, paths.diarization, _diarize, force=force, inputs=[paths.audio])
+        run_stage(
+            "diarize",
+            paths,
+            paths.diarization,
+            _diarize,
+            force=force,
+            inputs=[paths.audio],
+            fingerprint=fingerprint(
+                settings.diarize.model_dump(exclude={"enabled", "cpu_realtime_factor"})
+            ),
+        )
     elif not paths.diarization.exists():
         log.info("diarize      off (enable with --diarize); all words -> %s", merge.DEFAULT_SPEAKER)
 
@@ -89,7 +116,15 @@ def ingest(video: Path, settings: Settings, *, force: bool = False) -> VideoPath
         write_json_atomic(paths.chunks, result)
         return {"chunks": len(result["chunks"])}
 
-    run_stage("chunk", paths, paths.chunks, _chunk, force=force, inputs=[paths.merged])
+    run_stage(
+        "chunk",
+        paths,
+        paths.chunks,
+        _chunk,
+        force=force,
+        inputs=[paths.merged],
+        fingerprint=fingerprint(settings.chunk.model_dump()),
+    )
 
     def _chunks() -> list[dict]:
         return read_json(paths.chunks)["chunks"]
@@ -109,7 +144,15 @@ def ingest(video: Path, settings: Settings, *, force: bool = False) -> VideoPath
         and index_stage.open_table(settings.data_dir, settings.index) is None
     ):
         paths.index_marker.unlink()  # the shared DB was deleted; re-index this video
-    run_stage("index", paths, paths.index_marker, _index, force=force, inputs=[paths.chunks])
+    run_stage(
+        "index",
+        paths,
+        paths.index_marker,
+        _index,
+        force=force,
+        inputs=[paths.chunks],
+        fingerprint=fingerprint(settings.index.embedding_model),
+    )
 
     # --- slides --------------------------------------------------------------
     if settings.slides.enabled:
@@ -120,7 +163,14 @@ def ingest(video: Path, settings: Settings, *, force: bool = False) -> VideoPath
             write_json_atomic(paths.slides, result)
             return {"slides": len(result["slides"])}
 
-        ran = run_stage("slides", paths, paths.slides, _slides, force=force)
+        ran = run_stage(
+            "slides",
+            paths,
+            paths.slides,
+            _slides,
+            force=force,
+            fingerprint=fingerprint(settings.slides.model_dump(exclude={"enabled"})),
+        )
         if not ran and _mtime_ns(paths.chunks) > _mtime_ns(paths.slides):
             # Chunks changed since detection: re-link cheaply, no re-detection.
             data = read_json(paths.slides)
@@ -129,4 +179,26 @@ def ingest(video: Path, settings: Settings, *, force: bool = False) -> VideoPath
             log.info("slides       re-linked to new chunks")
     else:
         log.info("slides       off")
+
+    # --- exam alerts ---------------------------------------------------------
+    def _alerts():
+        key = settings.anthropic_api_key
+        result = alerts.detect(
+            read_json(paths.merged),
+            _chunks(),
+            settings.alerts,
+            api_key=key.get_secret_value() if key else None,
+        )
+        write_json_atomic(paths.alerts, result)
+        return {"alerts": len(result["alerts"]), "llm": result["llm"]}
+
+    run_stage(
+        "alerts",
+        paths,
+        paths.alerts,
+        _alerts,
+        force=force,
+        inputs=[paths.merged, paths.chunks],
+        fingerprint=fingerprint(settings.alerts.model_dump()),
+    )
     return paths

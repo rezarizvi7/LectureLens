@@ -68,6 +68,9 @@ alerts:
     - important
     - quiz
     - remember this
-  context_seconds: 15
-  llm_provider: null      # e.g. anthropic; off by default
-  llm_model: null
+    - quizzes
+    - test you on
+  context_seconds: 15     # transcript window stored with each alert
+  merge_seconds: 10       # hits this close together become one alert
+  llm_provider: null      # "anthropic" to filter false positives (uv sync --extra llm); off by default
+  llm_model: claude-opus-5-5

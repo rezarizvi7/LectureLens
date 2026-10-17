@@ -83,6 +83,12 @@ class VideoPaths:
         return self
 
 
+def fingerprint(*parts: Any) -> str:
+    """Stable short hash of stage settings, so a config change re-runs that stage."""
+    blob = json.dumps(parts, sort_keys=True, default=str)
+    return hashlib.sha256(blob.encode()).hexdigest()[:12]
+
+
 def write_json_atomic(path: Path, data: Any) -> None:
     """Write via a temp file + rename so an interrupted stage never leaves a half file."""
     path.parent.mkdir(parents=True, exist_ok=True)

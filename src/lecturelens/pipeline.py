@@ -39,6 +39,7 @@ def run_stage(
     *,
     force: bool = False,
     inputs: Iterable[Path] = (),
+    fingerprint: str | None = None,
 ) -> bool:
     """Run `fn` unless `output` already exists and is newer than its `inputs`.
 
@@ -49,10 +50,13 @@ def run_stage(
     """
     if output.exists() and not force:
         stale = [p.name for p in inputs if p.exists() and _mtime(p) > _mtime(output)]
+        recorded = load_manifest(paths)["stages"].get(name, {}).get("fingerprint")
+        if fingerprint is not None and recorded is not None and recorded != fingerprint:
+            stale.append("settings changed")
         if not stale:
             log.info("%-12s skipped (cached: %s)", name, output.name)
             return False
-        log.info("%-12s stale (newer input: %s)", name, ", ".join(stale))
+        log.info("%-12s stale (%s)", name, ", ".join(stale))
 
     log.info("%-12s running", name)
     started = time.perf_counter()
@@ -66,6 +70,7 @@ def run_stage(
         "output": output.name,
         "seconds": round(elapsed, 2),
         "finished_at": datetime.now(UTC).isoformat(timespec="seconds"),
+        **({"fingerprint": fingerprint} if fingerprint else {}),
         **info,
     }
     save_manifest(paths, manifest)

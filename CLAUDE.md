@@ -13,7 +13,8 @@ The repo sits in OneDrive, so keep the venv outside it:
 ```powershell
 $env:UV_PROJECT_ENVIRONMENT = "$env:LOCALAPPDATA\lecturelens\.venv"
 uv sync                      # base install
-uv sync --extra diarize      # + pyannote/torch (CPU)
+uv sync --extra diarize      # + pyannote (CPU torch)
+uv sync --extra llm          # + anthropic SDK for the optional exam-alert LLM filter
 uv run pytest                # tests (no model downloads)
 uv run ruff check . ; uv run ruff format .
 uv run lecturelens --help
@@ -28,6 +29,8 @@ If tools are missing from PATH in a fresh shell, refresh it with
 - Precedence: kwargs > env > .env > config.yaml > defaults. `HF_TOKEN` is read from env/.env and is never logged.
 - Use `logging`, never print (ruff T20 enforces this). Use `logging_setup.make_progress()` for long stages.
 - Staleness: `run_stage(inputs=[...])` reruns a stage when an input is newer than its output (make-style), so enabling diarization later rebuilds merge and everything after it.
+- Stage fingerprints: `run_stage(fingerprint=...)` stores a hash of the stage's settings in manifest.json, and a changed config reruns that stage (and, via mtimes, everything downstream).
+- The LLM can only REMOVE alerts. Any LLM failure keeps the phrase-based alerts unchanged.
 - Speaker display names live in speakers.json and are applied at display time, never baked into outputs.
 - Each stage writes to `data/<video_id>/` and is skipped when its output exists, unless `--force` is passed. video_id = hash of the file contents.
 - Model calls sit behind small functions so tests can monkeypatch them. CI never downloads models.
@@ -53,6 +56,7 @@ Recordings, `data/`, model weights, `.env`, `*.wav`, `lancedb/`.
 | torch | 2.14.1+cpu | Base dependency (sentence-transformers needs it), from the pytorch-cpu index via `[tool.uv.sources]`. torchaudio 2.11.0 is pinned in the diarize extra. |
 | lancedb | 0.40.0 | `lancedb.connect(dir)`, `db.list_tables().tables`, `db.create_table(name, data=rows)`, `tbl.delete(where)`, `tbl.add(rows)`. FTS: `tbl.create_index("text", config=lancedb.index.FTS(), replace=True)` (`create_fts_index` is DEPRECATED). Rebuild FTS after adds. Search: `tbl.search(vec, query_type="vector")` returns `_distance`; `tbl.search(str, query_type="fts")` returns `_score`; `.where(sql, prefilter=True).limit(n).to_list()`. |
 | opencv-python-headless | 5.0.0.93 | OpenCV **5**. `VideoCapture(path)`; `grab()` then `get(CAP_PROP_POS_MSEC)` gives the grabbed frame's PTS; `retrieve()` decodes it. Audio-only files report `isOpened() == False`. Use `imencode` + `write_bytes`, since `imwrite` fails on non-ASCII Windows paths. SSIM and pHash are implemented in-house (no scikit-image/imagehash); SSIM was cross-checked against skimage to within 0.002. |
+| anthropic | 1.15.0 (extra) | Built on `httpx2`. `client.beta.messages.create(model, max_tokens, betas=["server-side-fallback-2026-07-01"], fallbacks="default", output_config={"effort": "low", "format": {"type": "json_schema", "schema": ...}})`. Check `stop_reason == "refusal"` before reading content. Default model `claude-opus-5-5` (configurable). Errors: `AuthenticationError`, `PermissionDeniedError`, `NotFoundError`, `RateLimitError`, `APIStatusError`, `APIConnectionError`. |
 | sentence-transformers | 6.1.0 | `SentenceTransformer(name, device="cpu").encode(texts, prompt=, batch_size=, normalize_embeddings=True)`. The BGE query instruction is passed explicitly via `index.query_prompt`. |
 
 ## Known pitfalls (handle proactively)
@@ -73,6 +77,6 @@ Recordings, `data/`, model weights, `.env`, `*.wav`, `lancedb/`.
 - [x] M5 Chunking
 - [x] M6 Index + hybrid search (RRF)
 - [x] M7 Slide snapshots
-- [ ] M8 Exam alerts
+- [x] M8 Exam alerts
 - [ ] M9 Streamlit UI
 - [ ] M10 Polish (README, LICENSE, CI)
