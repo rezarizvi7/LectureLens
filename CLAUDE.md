@@ -33,6 +33,9 @@ If tools are missing from PATH in a fresh shell, refresh it with
 - If something fails twice, stop and give the owner the error with two options.
 - No LangChain or LlamaIndex unless a milestone clearly needs one. Explain why first.
 
+## Demo / manual testing
+`$LOCALAPPDATA/lecturelens/demo/demo_lecture.mp4` is a 78 s synthetic lecture (Windows SAPI voices David and Zira, three text slides). Rebuilding it: see `scripts/make_demo.ps1` (M10).
+
 ## Never commit
 Recordings, `data/`, model weights, `.env`, `*.wav`, `lancedb/`.
 
@@ -42,6 +45,8 @@ Recordings, `data/`, model weights, `.env`, `*.wav`, `lancedb/`.
 | pydantic-settings | 2.15.0 | `YamlConfigSettingsSource(settings_cls)` reads `model_config["yaml_file"]`; custom order is set in `settings_customise_sources`. |
 | typer | 0.27.3 | `Annotated[..., typer.Option(...)]` style; `typer.testing.CliRunner`. |
 | rich | 15.0.0 | `RichHandler`, `Progress`. |
+| faster-whisper | 1.2.1 | `WhisperModel(name, device, compute_type, cpu_threads)`. `.transcribe(path, language, beam_size, word_timestamps, vad_filter, vad_parameters=dict, condition_on_previous_text)` returns a lazy generator plus info. `Segment`/`Word` are dataclasses (`.words[i].word/start/end/probability`). |
+| ctranslate2 | 4.8.3 | `get_cuda_device_count()` is used for device=auto. |
 
 ## Known pitfalls (handle proactively)
 - CUDA/cuDNN mismatch with the faster-whisper (CTranslate2) backend: detect it, fall back to CPU, and log a warning.
@@ -56,7 +61,7 @@ Recordings, `data/`, model weights, `.env`, `*.wav`, `lancedb/`.
 ## Milestones
 - [x] M1 Scaffold
 - [x] M2 Audio extraction
-- [ ] M3 Transcription
+- [x] M3 Transcription
 - [ ] M4 Diarization + word-level merge
 - [ ] M5 Chunking
 - [ ] M6 Index + hybrid search (RRF)

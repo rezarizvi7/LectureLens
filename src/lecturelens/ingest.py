@@ -6,9 +6,9 @@ import logging
 from pathlib import Path
 
 from lecturelens.config import Settings
-from lecturelens.paths import VideoPaths, compute_video_id
+from lecturelens.paths import VideoPaths, compute_video_id, write_json_atomic
 from lecturelens.pipeline import load_manifest, run_stage, save_manifest
-from lecturelens.stages import audio
+from lecturelens.stages import audio, transcribe
 
 log = logging.getLogger(__name__)
 
@@ -33,4 +33,16 @@ def ingest(video: Path, settings: Settings, *, force: bool = False) -> VideoPath
         return {"duration_s": round(duration, 3)}
 
     run_stage("audio", paths, paths.audio, _audio, force=force)
+    duration = audio.wav_duration(paths.audio)
+
+    def _transcribe():
+        result = transcribe.transcribe(paths.audio, settings.transcribe, duration)
+        write_json_atomic(paths.transcript, result)
+        return {
+            "model": result["model"],
+            "device": result["device"],
+            "segments": len(result["segments"]),
+        }
+
+    run_stage("transcribe", paths, paths.transcript, _transcribe, force=force)
     return paths

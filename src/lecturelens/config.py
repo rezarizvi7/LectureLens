@@ -33,6 +33,7 @@ class TranscribeSettings(BaseModel):
     language: str | None = "en"
     vad_filter: bool = True
     vad_min_silence_ms: int = 500
+    condition_on_previous_text: bool = False
     drop_repeated_segments: bool = True
 
 

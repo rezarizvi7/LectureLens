@@ -62,3 +62,20 @@ def settings(tmp_path, monkeypatch) -> Settings:
         monkeypatch.delenv(key, raising=False)
     repo_config = Path(__file__).resolve().parents[1] / "config.yaml"
     return load_settings(repo_config, data_dir=tmp_path / "data")
+
+
+@pytest.fixture(autouse=True)
+def fake_whisper(monkeypatch):
+    """Every test gets a fake Whisper model; nothing downloads weights."""
+    from fakes import FakeWhisperModel
+    from lecturelens.stages import transcribe
+
+    created: list[FakeWhisperModel] = []
+
+    def _load(model, device, compute_type, cpu_threads):
+        m = FakeWhisperModel(model, device=device, compute_type=compute_type)
+        created.append(m)
+        return m
+
+    monkeypatch.setattr(transcribe, "_load_model", _load)
+    return created

@@ -19,6 +19,7 @@ transcribe:
   language: en
   vad_filter: true
   vad_min_silence_ms: 500
+  condition_on_previous_text: false   # true = more context, but more repetition loops
   drop_repeated_segments: true
 
 diarize:

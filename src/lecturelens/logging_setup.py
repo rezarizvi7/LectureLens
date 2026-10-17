@@ -16,6 +16,9 @@ from rich.progress import (
 
 console = Console(stderr=True)
 
+# Third-party loggers that flood INFO with HTTP request lines.
+NOISY_LOGGERS = ("httpx", "httpcore", "huggingface_hub", "urllib3", "filelock")
+
 
 def setup_logging(level: str = "INFO") -> None:
     logging.basicConfig(
@@ -25,6 +28,8 @@ def setup_logging(level: str = "INFO") -> None:
         handlers=[RichHandler(console=console, rich_tracebacks=True, show_path=False)],
         force=True,
     )
+    for name in NOISY_LOGGERS:
+        logging.getLogger(name).setLevel(logging.WARNING)
 
 
 def make_progress() -> Progress:
