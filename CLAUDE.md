@@ -41,7 +41,7 @@ If tools are missing from PATH in a fresh shell, refresh it with
 - No LangChain or LlamaIndex unless a milestone clearly needs one. Explain why first.
 
 ## Demo / manual testing
-`C:\Users\jungl\LectureLensData\recordings\demo_lecture.mp4` (data dir `C:\Users\jungl\LectureLensData`) is a 78 s synthetic lecture (Windows SAPI voices David and Zira, three text slides). Rebuilding it: see `scripts/make_demo.ps1` (M10).
+`C:\Users\jungl\LectureLensData\recordings\demo_lecture.mp4` (data dir `C:\Users\jungl\LectureLensData`) is a 78 s synthetic lecture (Windows SAPI voices David and Zira, three text slides). Rebuild it with `powershell -ExecutionPolicy Bypass -File scriptsmake_demo.ps1 -OutDir C:SERSJUNGLecturelensdataecordings`.
 
 ## Never commit
 Recordings, `data/`, model weights, `.env`, `*.wav`, `lancedb/`.
@@ -82,4 +82,4 @@ Recordings, `data/`, model weights, `.env`, `*.wav`, `lancedb/`.
 - [x] M7 Slide snapshots
 - [x] M8 Exam alerts
 - [x] M9 Streamlit UI
-- [ ] M10 Polish (README, LICENSE, CI)
+- [x] M10 Polish (README, LICENSE, CI)
