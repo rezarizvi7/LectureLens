@@ -1,0 +1,91 @@
+"""video_id hashing and the data/<video_id>/ layout."""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+HASH_CHUNK_BYTES = 1 << 20
+VIDEO_ID_LENGTH = 16
+
+
+def compute_video_id(path: Path) -> str:
+    """Content hash of the file (streamed, so large recordings never sit in memory)."""
+    h = hashlib.sha256()
+    with path.open("rb") as f:
+        while block := f.read(HASH_CHUNK_BYTES):
+            h.update(block)
+    return h.hexdigest()[:VIDEO_ID_LENGTH]
+
+
+@dataclass(frozen=True)
+class VideoPaths:
+    root: Path
+
+    @classmethod
+    def for_video(cls, data_dir: Path, video_id: str) -> VideoPaths:
+        return cls(data_dir / video_id)
+
+    @property
+    def video_id(self) -> str:
+        return self.root.name
+
+    @property
+    def manifest(self) -> Path:
+        return self.root / "manifest.json"
+
+    @property
+    def audio(self) -> Path:
+        return self.root / "audio.wav"
+
+    @property
+    def transcript(self) -> Path:
+        return self.root / "transcript.json"
+
+    @property
+    def diarization(self) -> Path:
+        return self.root / "diarization.json"
+
+    @property
+    def merged(self) -> Path:
+        return self.root / "merged.json"
+
+    @property
+    def speakers(self) -> Path:
+        return self.root / "speakers.json"
+
+    @property
+    def chunks(self) -> Path:
+        return self.root / "chunks.json"
+
+    @property
+    def frames(self) -> Path:
+        return self.root / "frames"
+
+    @property
+    def slides(self) -> Path:
+        return self.root / "slides.json"
+
+    @property
+    def alerts(self) -> Path:
+        return self.root / "alerts.json"
+
+    def ensure(self) -> VideoPaths:
+        self.root.mkdir(parents=True, exist_ok=True)
+        return self
+
+
+def write_json_atomic(path: Path, data: Any) -> None:
+    """Write via a temp file + rename so an interrupted stage never leaves a half file."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(path.suffix + ".tmp")
+    tmp.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+    os.replace(tmp, path)
+
+
+def read_json(path: Path) -> Any:
+    return json.loads(path.read_text(encoding="utf-8"))

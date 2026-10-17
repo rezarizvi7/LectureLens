@@ -1,0 +1,64 @@
+"""Shared fixtures. The sample clip is generated with FFmpeg, so no real lectures are needed."""
+
+from __future__ import annotations
+
+import shutil
+import subprocess
+from pathlib import Path
+
+import pytest
+
+from lecturelens.config import Settings, load_settings
+
+HAS_FFMPEG = shutil.which("ffmpeg") is not None
+
+# Three solid-color "slides" (red, green, blue) over a 440 Hz tone.
+SLIDE_COLORS = ("red", "green", "blue")
+SLIDE_SECONDS = 8
+CLIP_SECONDS = SLIDE_SECONDS * len(SLIDE_COLORS)
+
+
+def pytest_collection_modifyitems(config, items):
+    if HAS_FFMPEG:
+        return
+    skip = pytest.mark.skip(reason="ffmpeg not on PATH")
+    for item in items:
+        if "ffmpeg" in item.keywords:
+            item.add_marker(skip)
+
+
+@pytest.fixture(scope="session")
+def clip_seconds() -> int:
+    return CLIP_SECONDS
+
+
+@pytest.fixture(scope="session")
+def sample_video(tmp_path_factory) -> Path:
+    if not HAS_FFMPEG:
+        pytest.skip("ffmpeg not on PATH")
+    out = tmp_path_factory.mktemp("fixtures") / "sample.mp4"
+    inputs: list[str] = []
+    for color in SLIDE_COLORS:
+        inputs += ["-f", "lavfi", "-i", f"color=c={color}:s=320x240:r=10:d={SLIDE_SECONDS}"]
+    inputs += ["-f", "lavfi", "-i", f"sine=frequency=440:sample_rate=44100:duration={CLIP_SECONDS}"]
+    n = len(SLIDE_COLORS)
+    concat = "".join(f"[{i}:v]" for i in range(n)) + f"concat=n={n}:v=1:a=0[v]"
+    cmd = [
+        "ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error", "-y",
+        *inputs,
+        "-filter_complex", concat,
+        "-map", "[v]", "-map", f"{n}:a",
+        "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", "-shortest",
+        str(out),
+    ]  # fmt: skip
+    subprocess.run(cmd, check=True, capture_output=True)
+    return out
+
+
+@pytest.fixture
+def settings(tmp_path, monkeypatch) -> Settings:
+    """Repo defaults with data_dir pointed at a temp folder and env isolated."""
+    for key in ("LECTURELENS_DATA_DIR", "LECTURELENS_CONFIG", "HF_TOKEN"):
+        monkeypatch.delenv(key, raising=False)
+    repo_config = Path(__file__).resolve().parents[1] / "config.yaml"
+    return load_settings(repo_config, data_dir=tmp_path / "data")

@@ -55,7 +55,7 @@ Recordings, `data/`, model weights, `.env`, `*.wav`, `lancedb/`.
 
 ## Milestones
 - [x] M1 Scaffold
-- [ ] M2 Audio extraction
+- [x] M2 Audio extraction
 - [ ] M3 Transcription
 - [ ] M4 Diarization + word-level merge
 - [ ] M5 Chunking
