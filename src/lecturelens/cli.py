@@ -15,7 +15,10 @@ from lecturelens.logging_setup import setup_logging
 
 log = logging.getLogger("lecturelens")
 
-app = typer.Typer(help="Turn lecture recordings into a searchable, timestamped index.")
+app = typer.Typer(
+    help="Turn lecture recordings into a searchable, timestamped index.",
+    no_args_is_help=True,
+)
 
 
 class State:
@@ -29,6 +32,11 @@ def _version_callback(value: bool) -> None:
     if value:
         typer.echo(f"lecturelens {__version__}")
         raise typer.Exit()
+
+
+def _fail(err: Exception) -> typer.Exit:
+    log.error("%s", err)
+    return typer.Exit(code=1)
 
 
 @app.callback()
@@ -51,17 +59,82 @@ def main(
 def ingest(
     video: Annotated[Path, typer.Argument(exists=True, dir_okay=False, help="Recording file.")],
     force: Annotated[bool, typer.Option("--force", help="Re-run stages even if cached.")] = False,
+    diarize: Annotated[
+        bool | None,
+        typer.Option("--diarize/--no-diarize", help="Speaker labels (default from config)."),
+    ] = None,
+    num_speakers: Annotated[int | None, typer.Option(help="Exact speaker count hint.")] = None,
+    min_speakers: Annotated[int | None, typer.Option(help="Minimum speakers hint.")] = None,
+    max_speakers: Annotated[int | None, typer.Option(help="Maximum speakers hint.")] = None,
+    whisper_model: Annotated[
+        str | None, typer.Option(help="Override transcribe.model, e.g. tiny.en.")
+    ] = None,
 ) -> None:
     """Process a recording into data/<video_id>/."""
     from lecturelens.ingest import ingest as run_ingest
     from lecturelens.stages.audio import FFmpegError, FFmpegNotFoundError
+    from lecturelens.stages.diarize import DiarizationError
+
+    s = state.settings
+    dia = s.diarize.model_copy(
+        update={
+            k: v
+            for k, v in {
+                "enabled": diarize,
+                "num_speakers": num_speakers,
+                "min_speakers": min_speakers,
+                "max_speakers": max_speakers,
+            }.items()
+            if v is not None
+        }
+    )
+    tr = s.transcribe.model_copy(update={"model": whisper_model} if whisper_model else {})
+    settings = s.model_copy(update={"diarize": dia, "transcribe": tr})
 
     try:
-        paths = run_ingest(video, state.settings, force=force)
-    except (FFmpegNotFoundError, FFmpegError) as e:
-        log.error("%s", e)
-        raise typer.Exit(code=1) from e
+        paths = run_ingest(video, settings, force=force)
+    except (FFmpegNotFoundError, FFmpegError, DiarizationError) as e:
+        raise _fail(e) from e
     typer.echo(paths.video_id)
+
+
+@app.command()
+def speakers(video_id: Annotated[str, typer.Argument(help="Video id (or unique prefix).")]) -> None:
+    """List speaker labels and their display names."""
+    from lecturelens import speakers as spk
+    from lecturelens.paths import read_json, resolve_video
+
+    try:
+        paths = resolve_video(state.settings.data_dir, video_id)
+    except (FileNotFoundError, ValueError) as e:
+        raise _fail(e) from e
+    if not paths.merged.exists():
+        raise _fail(FileNotFoundError(f"{paths.video_id} has no merged.json yet; run ingest."))
+    merged = read_json(paths.merged)
+    names = spk.load_names(paths)
+    counts: dict[str, int] = {}
+    for u in merged["utterances"]:
+        counts[u["speaker"]] = counts.get(u["speaker"], 0) + len(u["words"])
+    for label in merged["speakers"]:
+        typer.echo(f"{label}\t{spk.display(label, names)}\t{counts.get(label, 0)} words")
+
+
+@app.command("rename-speaker")
+def rename_speaker(
+    video_id: Annotated[str, typer.Argument(help="Video id (or unique prefix).")],
+    label: Annotated[str, typer.Argument(help="Speaker label, e.g. SPEAKER_00.")],
+    name: Annotated[str, typer.Argument(help='Display name, e.g. "Professor". Empty resets.')],
+) -> None:
+    """Give a speaker label a display name (no re-processing needed)."""
+    from lecturelens import speakers as spk
+    from lecturelens.paths import resolve_video
+
+    try:
+        paths = resolve_video(state.settings.data_dir, video_id)
+    except (FileNotFoundError, ValueError) as e:
+        raise _fail(e) from e
+    spk.rename(paths, label, name)
+    typer.echo(f"{label} -> {name or label}")
 
 
 @app.command("show-config")

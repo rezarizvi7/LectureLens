@@ -89,3 +89,25 @@ def write_json_atomic(path: Path, data: Any) -> None:
 
 def read_json(path: Path) -> Any:
     return json.loads(path.read_text(encoding="utf-8"))
+
+
+def resolve_video(data_dir: Path, ref: str) -> VideoPaths:
+    """Find an ingested video by full id or unique id prefix."""
+    if not data_dir.exists():
+        raise FileNotFoundError(f"no data directory at {data_dir}")
+    matches = [d for d in data_dir.iterdir() if d.is_dir() and d.name.startswith(ref)]
+    if not matches:
+        raise FileNotFoundError(f"no ingested video matches {ref!r} in {data_dir}")
+    if len(matches) > 1:
+        raise ValueError(f"{ref!r} is ambiguous: {', '.join(sorted(m.name for m in matches))}")
+    return VideoPaths(matches[0])
+
+
+def list_videos(data_dir: Path) -> list[VideoPaths]:
+    if not data_dir.exists():
+        return []
+    return sorted(
+        (VideoPaths(d) for d in data_dir.iterdir() if (d / "manifest.json").exists()),
+        key=lambda p: p.root.stat().st_mtime,
+        reverse=True,
+    )

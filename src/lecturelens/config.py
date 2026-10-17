@@ -39,7 +39,7 @@ class TranscribeSettings(BaseModel):
 
 class DiarizeSettings(BaseModel):
     enabled: bool = False
-    model: str = "pyannote/speaker-diarization-3.1"
+    model: str = "pyannote/speaker-diarization-community-1"
     num_speakers: int | None = None
     min_speakers: int | None = None
     max_speakers: int | None = None

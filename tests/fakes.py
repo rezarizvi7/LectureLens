@@ -57,3 +57,29 @@ class FakeWhisperModel:
         if self.fail_with is not None:
             raise self.fail_with
         return iter(fake_segments()), SimpleNamespace(language="en")
+
+
+class FakeAnnotation:
+    def __init__(self, turns: list[tuple[float, float, str]]):
+        self.turns = turns
+
+    def itertracks(self, yield_label: bool = False):
+        for i, (start, end, label) in enumerate(self.turns):
+            yield SimpleNamespace(start=start, end=end), i, label
+
+
+# Speaker turns matching FAKE_LECTURE: a student asks the last question.
+FAKE_TURNS = [(0.0, 19.8, "SPEAKER_00"), (20.0, 24.0, "SPEAKER_01")]
+
+
+class FakeDiarizationPipeline:
+    def __init__(self, turns=FAKE_TURNS):
+        self.turns = turns
+        self.calls: list[dict] = []
+
+    def __call__(self, file, **kwargs):
+        self.calls.append({"file": file, **kwargs})
+        return SimpleNamespace(
+            speaker_diarization=FakeAnnotation(self.turns),
+            exclusive_speaker_diarization=FakeAnnotation(self.turns),
+        )

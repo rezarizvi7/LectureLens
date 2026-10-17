@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import logging
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -24,6 +24,13 @@ def save_manifest(paths: VideoPaths, manifest: dict[str, Any]) -> None:
     write_json_atomic(paths.manifest, manifest)
 
 
+def _mtime(path: Path) -> int:
+    """Directories (e.g. frames/) count as their newest entry."""
+    if path.is_dir():
+        return max((p.stat().st_mtime_ns for p in path.iterdir()), default=path.stat().st_mtime_ns)
+    return path.stat().st_mtime_ns
+
+
 def run_stage(
     name: str,
     paths: VideoPaths,
@@ -31,15 +38,21 @@ def run_stage(
     fn: Callable[[], Any],
     *,
     force: bool = False,
+    inputs: Iterable[Path] = (),
 ) -> bool:
-    """Run `fn` unless `output` already exists. Returns True if the stage ran.
+    """Run `fn` unless `output` already exists and is newer than its `inputs`.
 
-    `fn` is responsible for writing `output` (atomically). A stage that crashes
-    leaves no output, so the next run resumes from it.
+    Returns True if the stage ran. `fn` is responsible for writing `output`
+    (atomically). A stage that crashes leaves no output, so the next run resumes
+    from it. An input newer than the output (e.g. diarization added later) makes
+    the stage stale, and that cascades to every stage downstream.
     """
     if output.exists() and not force:
-        log.info("%-12s skipped (cached: %s)", name, output.name)
-        return False
+        stale = [p.name for p in inputs if p.exists() and _mtime(p) > _mtime(output)]
+        if not stale:
+            log.info("%-12s skipped (cached: %s)", name, output.name)
+            return False
+        log.info("%-12s stale (newer input: %s)", name, ", ".join(stale))
 
     log.info("%-12s running", name)
     started = time.perf_counter()

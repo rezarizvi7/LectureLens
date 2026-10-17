@@ -13,7 +13,7 @@ The repo sits in OneDrive, so keep the venv outside it:
 ```powershell
 $env:UV_PROJECT_ENVIRONMENT = "$env:LOCALAPPDATA\lecturelens\.venv"
 uv sync                      # base install
-uv sync --extra diarize      # + pyannote/torch (CPU)  [from M4]
+uv sync --extra diarize      # + pyannote/torch (CPU)
 uv run pytest                # tests (no model downloads)
 uv run ruff check . ; uv run ruff format .
 uv run lecturelens --help
@@ -27,6 +27,8 @@ If tools are missing from PATH in a fresh shell, refresh it with
 - All tunables go in `config.yaml` and `config.py` (pydantic-settings). No magic numbers in code. Env override: `LECTURELENS_<SECTION>__<KEY>`.
 - Precedence: kwargs > env > .env > config.yaml > defaults. `HF_TOKEN` is read from env/.env and is never logged.
 - Use `logging`, never print (ruff T20 enforces this). Use `logging_setup.make_progress()` for long stages.
+- Staleness: `run_stage(inputs=[...])` reruns a stage when an input is newer than its output (make-style), so enabling diarization later rebuilds merge and everything after it.
+- Speaker display names live in speakers.json and are applied at display time, never baked into outputs.
 - Each stage writes to `data/<video_id>/` and is skipped when its output exists, unless `--force` is passed. video_id = hash of the file contents.
 - Model calls sit behind small functions so tests can monkeypatch them. CI never downloads models.
 - Small diffs. Run ruff and pytest before every commit, and commit once per milestone.
@@ -47,6 +49,8 @@ Recordings, `data/`, model weights, `.env`, `*.wav`, `lancedb/`.
 | rich | 15.0.0 | `RichHandler`, `Progress`. |
 | faster-whisper | 1.2.1 | `WhisperModel(name, device, compute_type, cpu_threads)`. `.transcribe(path, language, beam_size, word_timestamps, vad_filter, vad_parameters=dict, condition_on_previous_text)` returns a lazy generator plus info. `Segment`/`Word` are dataclasses (`.words[i].word/start/end/probability`). |
 | ctranslate2 | 4.8.3 | `get_cuda_device_count()` is used for device=auto. |
+| pyannote.audio | 4.0.7 (extra) | `Pipeline.from_pretrained(id, token=)` may return None. `pipeline({"waveform": (1,n) tensor, "sample_rate": sr}, num_speakers/min_speakers/max_speakers, hook=ProgressHook())` returns a `DiarizeOutput` with `.exclusive_speaker_diarization` (Annotation). The default model is `pyannote/speaker-diarization-community-1`. Gated repos raise `huggingface_hub.errors.HfHubHTTPError`. Pass a waveform dict so torchcodec (which needs FFmpeg shared DLLs) is never used. |
+| torch | 2.14.1+cpu (extra) | From the pytorch-cpu index via `[tool.uv.sources]`. torchaudio 2.11.0 is pinned alongside it. |
 
 ## Known pitfalls (handle proactively)
 - CUDA/cuDNN mismatch with the faster-whisper (CTranslate2) backend: detect it, fall back to CPU, and log a warning.
@@ -62,7 +66,7 @@ Recordings, `data/`, model weights, `.env`, `*.wav`, `lancedb/`.
 - [x] M1 Scaffold
 - [x] M2 Audio extraction
 - [x] M3 Transcription
-- [ ] M4 Diarization + word-level merge
+- [x] M4 Diarization + word-level merge
 - [ ] M5 Chunking
 - [ ] M6 Index + hybrid search (RRF)
 - [ ] M7 Slide snapshots

@@ -24,7 +24,7 @@ transcribe:
 
 diarize:
   enabled: false          # pyannote is slow and memory-hungry on CPU; enable with --diarize
-  model: pyannote/speaker-diarization-3.1   # verified against installed pyannote in M4
+  model: pyannote/speaker-diarization-community-1   # pyannote.audio 4.x default; 3.1 also works
   num_speakers: null
   min_speakers: null
   max_speakers: null
