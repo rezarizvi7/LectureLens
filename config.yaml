@@ -34,6 +34,7 @@ chunk:
   min_seconds: 45
   max_seconds: 90
   overlap_ratio: 0.15
+  sentence_gap_seconds: 2.0   # a pause this long ends a sentence even without punctuation
 
 index:
   embedding_model: BAAI/bge-small-en-v1.5

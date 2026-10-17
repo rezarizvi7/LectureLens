@@ -33,6 +33,23 @@ def test_drop_repeated_segments():
     assert [s["start"] for s in kept] == [0, 3, 4]
 
 
+def test_continuation_pieces_join_previous_word():
+    from types import SimpleNamespace as NS
+
+    seg = NS(
+        id=0, start=0.0, end=2.0, text=" the Na'i way", avg_logprob=-0.1, no_speech_prob=0.0,
+        words=[
+            NS(start=0.0, end=0.3, word=" the", probability=0.9),
+            NS(start=0.3, end=0.6, word=" Na", probability=0.8),
+            NS(start=0.6, end=0.8, word="'i", probability=0.5),
+            NS(start=0.9, end=1.2, word=" way", probability=0.9),
+        ],
+    )  # fmt: skip
+    words = transcribe._segment_to_dict(seg, duration=10.0)["words"]
+    assert [w["word"] for w in words] == ["the", "Na'i", "way"]
+    assert words[1]["end"] == 0.8 and words[1]["probability"] == 0.5
+
+
 def test_transcribe_word_timestamps_and_options(settings, tmp_path, monkeypatch, fake_whisper):
     monkeypatch.setattr(transcribe, "_cuda_device_count", lambda: 0)
     result = transcribe.transcribe(tmp_path / "a.wav", settings.transcribe, duration=24.0)

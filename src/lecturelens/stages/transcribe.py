@@ -71,16 +71,27 @@ def _segment_to_dict(seg, duration: float) -> dict[str, Any]:
     def clamp(t: float) -> float:
         return round(min(max(t, 0.0), duration), 3)
 
-    words = [
-        {
-            "start": clamp(w.start),
-            "end": clamp(w.end),
-            "word": w.word.strip(),
-            "probability": round(w.probability, 4),
-        }
-        for w in (seg.words or [])
-        if w.word.strip()
-    ]
+    words: list[dict[str, Any]] = []
+    for w in seg.words or []:
+        text = w.word.strip()
+        if not text:
+            continue
+        # Whisper marks a new word with a leading space; a piece without one (e.g. "'s")
+        # continues the previous word.
+        if words and not w.word[:1].isspace():
+            prev = words[-1]
+            prev["word"] += text
+            prev["end"] = clamp(w.end)
+            prev["probability"] = round(min(prev["probability"], w.probability), 4)
+            continue
+        words.append(
+            {
+                "start": clamp(w.start),
+                "end": clamp(w.end),
+                "word": text,
+                "probability": round(w.probability, 4),
+            }
+        )
     return {
         "id": seg.id,
         "start": clamp(seg.start),

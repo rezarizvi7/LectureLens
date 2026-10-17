@@ -50,6 +50,7 @@ class ChunkSettings(BaseModel):
     min_seconds: float = 45.0
     max_seconds: float = 90.0
     overlap_ratio: float = Field(0.15, ge=0.0, lt=1.0)
+    sentence_gap_seconds: float = 2.0
 
 
 class IndexSettings(BaseModel):

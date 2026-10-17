@@ -67,7 +67,7 @@ Recordings, `data/`, model weights, `.env`, `*.wav`, `lancedb/`.
 - [x] M2 Audio extraction
 - [x] M3 Transcription
 - [x] M4 Diarization + word-level merge
-- [ ] M5 Chunking
+- [x] M5 Chunking
 - [ ] M6 Index + hybrid search (RRF)
 - [ ] M7 Slide snapshots
 - [ ] M8 Exam alerts

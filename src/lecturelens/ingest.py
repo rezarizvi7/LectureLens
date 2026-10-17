@@ -8,7 +8,7 @@ from pathlib import Path
 from lecturelens.config import Settings
 from lecturelens.paths import VideoPaths, compute_video_id, read_json, write_json_atomic
 from lecturelens.pipeline import load_manifest, run_stage, save_manifest
-from lecturelens.stages import audio, diarize, merge, transcribe
+from lecturelens.stages import audio, chunk, diarize, merge, transcribe
 
 log = logging.getLogger(__name__)
 
@@ -76,4 +76,12 @@ def ingest(video: Path, settings: Settings, *, force: bool = False) -> VideoPath
         force=force,
         inputs=[paths.transcript, paths.diarization],
     )
+
+    # --- chunk ---------------------------------------------------------------
+    def _chunk():
+        result = chunk.chunk(read_json(paths.merged), settings.chunk)
+        write_json_atomic(paths.chunks, result)
+        return {"chunks": len(result["chunks"])}
+
+    run_stage("chunk", paths, paths.chunks, _chunk, force=force, inputs=[paths.merged])
     return paths
