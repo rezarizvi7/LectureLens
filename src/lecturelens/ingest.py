@@ -5,10 +5,12 @@ from __future__ import annotations
 import logging
 from pathlib import Path
 
+from lecturelens import embed
 from lecturelens.config import Settings
 from lecturelens.paths import VideoPaths, compute_video_id, read_json, write_json_atomic
 from lecturelens.pipeline import load_manifest, run_stage, save_manifest
 from lecturelens.stages import audio, chunk, diarize, merge, transcribe
+from lecturelens.stages import index as index_stage
 
 log = logging.getLogger(__name__)
 
@@ -84,4 +86,21 @@ def ingest(video: Path, settings: Settings, *, force: bool = False) -> VideoPath
         return {"chunks": len(result["chunks"])}
 
     run_stage("chunk", paths, paths.chunks, _chunk, force=force, inputs=[paths.merged])
+
+    # --- index ---------------------------------------------------------------
+    def _index():
+        chunks = read_json(paths.chunks)["chunks"]
+        try:
+            result = index_stage.index_video(video_id, chunks, settings.data_dir, settings.index)
+        finally:
+            embed.release()
+        write_json_atomic(paths.index_marker, result)
+        return {"rows": result["rows"], "embedding_model": result["embedding_model"]}
+
+    if (
+        paths.index_marker.exists()
+        and index_stage.open_table(settings.data_dir, settings.index) is None
+    ):
+        paths.index_marker.unlink()  # the shared DB was deleted; re-index this video
+    run_stage("index", paths, paths.index_marker, _index, force=force, inputs=[paths.chunks])
     return paths

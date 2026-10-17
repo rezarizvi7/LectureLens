@@ -55,6 +55,7 @@ class ChunkSettings(BaseModel):
 
 class IndexSettings(BaseModel):
     embedding_model: str = "BAAI/bge-small-en-v1.5"
+    query_prompt: str = "Represent this sentence for searching relevant passages: "
     batch_size: int = 16
     db_dirname: str = "lancedb"
     table: str = "chunks"

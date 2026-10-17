@@ -99,6 +99,53 @@ def ingest(
 
 
 @app.command()
+def search(
+    query: Annotated[str, typer.Argument(help="What to look for.")],
+    video: Annotated[
+        str | None, typer.Option("--video", "-v", help="Limit to one video id/prefix.")
+    ] = None,
+    top_k: Annotated[int | None, typer.Option("--top-k", "-k", help="Number of results.")] = None,
+    as_json: Annotated[bool, typer.Option("--json", help="Machine-readable output.")] = False,
+) -> None:
+    """Hybrid (semantic + keyword) search across ingested lectures."""
+    import json
+
+    from rich.console import Console
+    from rich.table import Table
+
+    from lecturelens.paths import resolve_video
+    from lecturelens.search import search as run_search
+    from lecturelens.timefmt import hms
+
+    s = state.settings
+    try:
+        video_id = resolve_video(s.data_dir, video).video_id if video else None
+        results = run_search(query, s, video_id=video_id, top_k=top_k)
+    except (FileNotFoundError, ValueError) as e:
+        raise _fail(e) from e
+
+    if as_json:
+        typer.echo(json.dumps([r.to_dict() for r in results], ensure_ascii=False, indent=2))
+        return
+    if not results:
+        typer.echo("No results.")
+        return
+    table = Table(show_lines=True)
+    for col in ("#", "time", "video", "speaker", "snippet", "score"):
+        table.add_column(col, overflow="fold")
+    for i, r in enumerate(results, 1):
+        table.add_row(
+            str(i),
+            f"{hms(r.start)}-{hms(r.end)}",
+            r.video_id[:8],
+            ", ".join(r.speakers),
+            r.snippet,
+            f"{r.score:.4f}",
+        )
+    Console().print(table)  # stdout; logs go to stderr
+
+
+@app.command()
 def speakers(video_id: Annotated[str, typer.Argument(help="Video id (or unique prefix).")]) -> None:
     """List speaker labels and their display names."""
     from lecturelens import speakers as spk

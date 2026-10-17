@@ -50,7 +50,9 @@ Recordings, `data/`, model weights, `.env`, `*.wav`, `lancedb/`.
 | faster-whisper | 1.2.1 | `WhisperModel(name, device, compute_type, cpu_threads)`. `.transcribe(path, language, beam_size, word_timestamps, vad_filter, vad_parameters=dict, condition_on_previous_text)` returns a lazy generator plus info. `Segment`/`Word` are dataclasses (`.words[i].word/start/end/probability`). |
 | ctranslate2 | 4.8.3 | `get_cuda_device_count()` is used for device=auto. |
 | pyannote.audio | 4.0.7 (extra) | `Pipeline.from_pretrained(id, token=)` may return None. `pipeline({"waveform": (1,n) tensor, "sample_rate": sr}, num_speakers/min_speakers/max_speakers, hook=ProgressHook())` returns a `DiarizeOutput` with `.exclusive_speaker_diarization` (Annotation). The default model is `pyannote/speaker-diarization-community-1`. Gated repos raise `huggingface_hub.errors.HfHubHTTPError`. Pass a waveform dict so torchcodec (which needs FFmpeg shared DLLs) is never used. |
-| torch | 2.14.1+cpu (extra) | From the pytorch-cpu index via `[tool.uv.sources]`. torchaudio 2.11.0 is pinned alongside it. |
+| torch | 2.14.1+cpu | Base dependency (sentence-transformers needs it), from the pytorch-cpu index via `[tool.uv.sources]`. torchaudio 2.11.0 is pinned in the diarize extra. |
+| lancedb | 0.40.0 | `lancedb.connect(dir)`, `db.list_tables().tables`, `db.create_table(name, data=rows)`, `tbl.delete(where)`, `tbl.add(rows)`. FTS: `tbl.create_index("text", config=lancedb.index.FTS(), replace=True)` (`create_fts_index` is DEPRECATED). Rebuild FTS after adds. Search: `tbl.search(vec, query_type="vector")` returns `_distance`; `tbl.search(str, query_type="fts")` returns `_score`; `.where(sql, prefilter=True).limit(n).to_list()`. |
+| sentence-transformers | 6.1.0 | `SentenceTransformer(name, device="cpu").encode(texts, prompt=, batch_size=, normalize_embeddings=True)`. The BGE query instruction is passed explicitly via `index.query_prompt`. |
 
 ## Known pitfalls (handle proactively)
 - CUDA/cuDNN mismatch with the faster-whisper (CTranslate2) backend: detect it, fall back to CPU, and log a warning.
@@ -68,7 +70,7 @@ Recordings, `data/`, model weights, `.env`, `*.wav`, `lancedb/`.
 - [x] M3 Transcription
 - [x] M4 Diarization + word-level merge
 - [x] M5 Chunking
-- [ ] M6 Index + hybrid search (RRF)
+- [x] M6 Index + hybrid search (RRF)
 - [ ] M7 Slide snapshots
 - [ ] M8 Exam alerts
 - [ ] M9 Streamlit UI

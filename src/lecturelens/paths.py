@@ -63,6 +63,10 @@ class VideoPaths:
         return self.root / "chunks.json"
 
     @property
+    def index_marker(self) -> Path:
+        return self.root / "index.json"
+
+    @property
     def frames(self) -> Path:
         return self.root / "frames"
 

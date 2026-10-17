@@ -38,6 +38,7 @@ chunk:
 
 index:
   embedding_model: BAAI/bge-small-en-v1.5
+  query_prompt: "Represent this sentence for searching relevant passages: "   # BGE query instruction; "" for models without one
   batch_size: 16
   db_dirname: lancedb     # created under data_dir
   table: chunks

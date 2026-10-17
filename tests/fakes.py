@@ -2,7 +2,11 @@
 
 from __future__ import annotations
 
+import hashlib
+import re
 from types import SimpleNamespace
+
+import numpy as np
 
 WORD_SECONDS = 0.4
 
@@ -83,3 +87,23 @@ class FakeDiarizationPipeline:
             speaker_diarization=FakeAnnotation(self.turns),
             exclusive_speaker_diarization=FakeAnnotation(self.turns),
         )
+
+
+class FakeEmbedder:
+    """Deterministic bag-of-words hashing 'embeddings': texts sharing words are close."""
+
+    dim = 64
+
+    def __init__(self):
+        self.calls: list[dict] = []
+
+    def encode(self, texts, prompt=None, **kwargs):
+        self.calls.append({"n": len(texts), "prompt": prompt})
+        out = np.zeros((len(texts), self.dim), dtype=np.float32)
+        for i, t in enumerate(texts):
+            for tok in re.findall(r"\w+", t.lower()):
+                h = int(hashlib.md5(tok.encode()).hexdigest(), 16)
+                out[i, h % self.dim] += 1.0
+            norm = np.linalg.norm(out[i])
+            out[i] = out[i] / norm if norm else out[i]
+        return out

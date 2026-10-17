@@ -79,3 +79,16 @@ def fake_whisper(monkeypatch):
 
     monkeypatch.setattr(transcribe, "_load_model", _load)
     return created
+
+
+@pytest.fixture(autouse=True)
+def fake_embedder(monkeypatch):
+    """Every test gets a fake sentence-transformers model; nothing downloads weights."""
+    from fakes import FakeEmbedder
+    from lecturelens import embed
+
+    model = FakeEmbedder()
+    embed.get_embedder.cache_clear()
+    monkeypatch.setattr(embed, "_load_embedder", lambda name: model)
+    yield model
+    embed.get_embedder.cache_clear()
