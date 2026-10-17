@@ -1,0 +1,66 @@
+# LectureLens — notes for Claude
+
+## Goal
+A local pipeline that turns long lecture or Zoom recordings into a searchable, speaker-labeled, timestamped index with slide snapshots and "exam alert" flags. It's a portfolio project, so keep it clean, tested and well documented.
+
+## Target hardware (owner's laptop)
+Windows 11, i3-1005G1 (2C/4T), **3.7 GB RAM, CPU-only**. The defaults have to run here:
+- Whisper `base.en` int8 (`tiny.en` fallback). Diarization is **off by default** (`--diarize`).
+- Load one model at a time and free it before the next stage. Stream frames. The Streamlit UI runs ingest in a subprocess.
+
+## Commands
+The repo sits in OneDrive, so keep the venv outside it:
+```powershell
+$env:UV_PROJECT_ENVIRONMENT = "$env:LOCALAPPDATA\lecturelens\.venv"
+uv sync                      # base install
+uv sync --extra diarize      # + pyannote/torch (CPU)  [from M4]
+uv run pytest                # tests (no model downloads)
+uv run ruff check . ; uv run ruff format .
+uv run lecturelens --help
+uv run lecturelens show-config
+```
+If tools are missing from PATH in a fresh shell, refresh it with
+`$env:Path = [Environment]::GetEnvironmentVariable('Path','Machine') + ';' + [Environment]::GetEnvironmentVariable('Path','User')`.
+
+## Conventions
+- Python 3.11, src layout (`src/lecturelens`), dependencies pinned with `==` in pyproject.toml.
+- All tunables go in `config.yaml` and `config.py` (pydantic-settings). No magic numbers in code. Env override: `LECTURELENS_<SECTION>__<KEY>`.
+- Precedence: kwargs > env > .env > config.yaml > defaults. `HF_TOKEN` is read from env/.env and is never logged.
+- Use `logging`, never print (ruff T20 enforces this). Use `logging_setup.make_progress()` for long stages.
+- Each stage writes to `data/<video_id>/` and is skipped when its output exists, unless `--force` is passed. video_id = hash of the file contents.
+- Model calls sit behind small functions so tests can monkeypatch them. CI never downloads models.
+- Small diffs. Run ruff and pytest before every commit, and commit once per milestone.
+- If something fails twice, stop and give the owner the error with two options.
+- No LangChain or LlamaIndex unless a milestone clearly needs one. Explain why first.
+
+## Never commit
+Recordings, `data/`, model weights, `.env`, `*.wav`, `lancedb/`.
+
+## Verified library APIs (check the installed version before using an API)
+| Package | Version | Notes |
+|---|---|---|
+| pydantic-settings | 2.15.0 | `YamlConfigSettingsSource(settings_cls)` reads `model_config["yaml_file"]`; custom order is set in `settings_customise_sources`. |
+| typer | 0.27.3 | `Annotated[..., typer.Option(...)]` style; `typer.testing.CliRunner`. |
+| rich | 15.0.0 | `RichHandler`, `Progress`. |
+
+## Known pitfalls (handle proactively)
+- CUDA/cuDNN mismatch with the faster-whisper (CTranslate2) backend: detect it, fall back to CPU, and log a warning.
+- pyannote 401 or gated-model errors: print the exact HF model pages to accept. Resolve torch conflicts in pyproject and never silently downgrade.
+- Diarization is slow on CPU: show an ETA and allow skipping it.
+- Whisper hallucinates on silence or music: keep VAD on and drop repeated identical segments.
+- Timestamp drift: derive times from the extracted WAV. Put FFmpeg `-ss` before `-i` for fast seeks.
+- VFR Zoom recordings: take timestamps from `CAP_PROP_POS_MSEC`, not frame_index/fps.
+- Never load a whole video into memory.
+- Windows: ffmpeg comes from winget (`Gyan.FFmpeg`). Open a new shell after installing.
+
+## Milestones
+- [x] M1 Scaffold
+- [ ] M2 Audio extraction
+- [ ] M3 Transcription
+- [ ] M4 Diarization + word-level merge
+- [ ] M5 Chunking
+- [ ] M6 Index + hybrid search (RRF)
+- [ ] M7 Slide snapshots
+- [ ] M8 Exam alerts
+- [ ] M9 Streamlit UI
+- [ ] M10 Polish (README, LICENSE, CI)

@@ -1,0 +1,68 @@
+# LectureLens configuration. Every tunable lives here.
+# Override any key with an env var: LECTURELENS_<SECTION>__<KEY>, e.g. LECTURELENS_TRANSCRIBE__MODEL=tiny.en
+# Defaults are tuned for a CPU-only laptop with ~4 GB RAM.
+
+data_dir: data
+log_level: INFO
+
+audio:
+  ffmpeg_bin: ffmpeg
+  sample_rate: 16000
+  channels: 1
+
+transcribe:
+  model: base.en          # tiny.en if RAM is tight; small.en/medium.en on a GPU box
+  device: auto            # auto | cpu | cuda
+  compute_type: auto      # auto -> float16 on CUDA, int8 on CPU
+  cpu_threads: 4
+  beam_size: 1            # greedy decoding: much faster on CPU, small accuracy cost
+  language: en
+  vad_filter: true
+  vad_min_silence_ms: 500
+  drop_repeated_segments: true
+
+diarize:
+  enabled: false          # pyannote is slow and memory-hungry on CPU; enable with --diarize
+  model: pyannote/speaker-diarization-3.1   # verified against installed pyannote in M4
+  num_speakers: null
+  min_speakers: null
+  max_speakers: null
+  cpu_realtime_factor: 1.5   # rough seconds of compute per second of audio, for the ETA
+
+chunk:
+  min_seconds: 45
+  max_seconds: 90
+  overlap_ratio: 0.15
+
+index:
+  embedding_model: BAAI/bge-small-en-v1.5
+  batch_size: 16
+  db_dirname: lancedb     # created under data_dir
+  table: chunks
+  candidates: 50          # per-retriever candidates before fusion
+  top_k: 10
+  rrf_k: 60
+
+slides:
+  sample_fps: 1.0
+  downscale_width: 320
+  ssim_threshold: 0.90    # save a frame when SSIM vs last SAVED frame drops below this
+  min_gap_seconds: 5.0
+  phash_max_distance: 6   # treat frames this close as duplicates
+  crop: null              # [x, y, w, h] as fractions of the frame, e.g. [0.0, 0.0, 0.75, 1.0]
+
+alerts:
+  phrases:
+    - on the exam
+    - on the final
+    - on the midterm
+    - will be tested
+    - be tested on
+    - make sure you know
+    - make sure you understand
+    - important
+    - quiz
+    - remember this
+  context_seconds: 15
+  llm_provider: null      # e.g. anthropic; off by default
+  llm_model: null
