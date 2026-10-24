@@ -1,4 +1,5 @@
 import json
+from importlib.util import find_spec
 from types import SimpleNamespace
 
 import pytest
@@ -105,10 +106,15 @@ class FakeClient:
         )
 
 
+needs_anthropic = pytest.mark.skipif(
+    find_spec("anthropic") is None, reason="llm extra not installed (uv sync --extra llm)"
+)
+
 LLM_CFG = CFG.model_copy(update={"llm_provider": "anthropic"})
 TWO_HITS = words("this will be on the exam") + words("napoleon was an important figure", start=60.0)
 
 
+@needs_anthropic
 def test_llm_dismisses_false_positives(monkeypatch):
     fake = FakeClient(verdict_for=lambda a: "exam" in a["context"])
     monkeypatch.setattr(llm, "_make_client", lambda key: fake)
@@ -119,6 +125,7 @@ def test_llm_dismisses_false_positives(monkeypatch):
     assert out["llm"] == "anthropic:claude-opus-5-5"
 
 
+@needs_anthropic
 def test_llm_request_shape(monkeypatch):
     fake = FakeClient()
     monkeypatch.setattr(llm, "_make_client", lambda key: fake)
@@ -130,6 +137,7 @@ def test_llm_request_shape(monkeypatch):
     assert llm.FALLBACK_BETA in req["betas"]
 
 
+@needs_anthropic
 def test_llm_batches_requests(monkeypatch):
     fake = FakeClient()
     monkeypatch.setattr(llm, "_make_client", lambda key: fake)
@@ -141,6 +149,7 @@ def test_llm_batches_requests(monkeypatch):
     assert len(out["alerts"]) == 45
 
 
+@needs_anthropic
 def test_refusal_keeps_alerts(monkeypatch):
     monkeypatch.setattr(llm, "_make_client", lambda key: FakeClient(stop_reason="refusal"))
     out = detect(merged_from(TWO_HITS), [], LLM_CFG)

@@ -94,7 +94,7 @@ def fake_whisper(monkeypatch):
 
 @pytest.fixture(autouse=True)
 def fake_embedder(monkeypatch):
-    """Every test gets a fake sentence-transformers model; nothing downloads weights."""
+    """Every test gets a fake fastembed model; nothing downloads weights."""
     from fakes import FakeEmbedder
     from lecturelens import embed
 

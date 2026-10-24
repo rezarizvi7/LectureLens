@@ -25,7 +25,7 @@ unless you turn on the optional LLM filter for exam alerts.
 |---|---|
 | 🎙️ **Transcription** | [faster-whisper](https://github.com/SYSTRAN/faster-whisper) with word-level timestamps, voice-activity detection and hallucination-loop filtering. Picks CUDA float16 or CPU int8 automatically and falls back to CPU if CUDA/cuDNN is broken. |
 | 🗣️ **Speakers** *(optional)* | [pyannote.audio](https://github.com/pyannote/pyannote-audio) diarization, merged **per word** by maximum time overlap, so a question in the middle of a segment is attributed correctly. Rename `SPEAKER_00` to "Professor" at any time. |
-| 🔍 **Hybrid search** | Local `bge-small-en-v1.5` embeddings plus BM25 full-text search in an embedded [LanceDB](https://lancedb.com), fused with **reciprocal rank fusion**. Semantic queries ("caching results to avoid recomputation") and exact terms ("knapsack") both work. |
+| 🔍 **Hybrid search** | Local `bge-small-en-v1.5` embeddings via [fastembed](https://github.com/qdrant/fastembed) (ONNX Runtime, no torch) plus BM25 full-text search in an embedded [LanceDB](https://lancedb.com), fused with **reciprocal rank fusion**. Semantic queries ("caching results to avoid recomputation") and exact terms ("knapsack") both work. |
 | 🖼️ **Slide snapshots** | Streams frames at ~1 fps. SSIM against the **last saved** frame catches slow whiteboard drift. Debounce, a stability check (no mid-transition frames), perceptual-hash dedupe, and an optional crop that ignores the Zoom webcam tile. |
 | 🚨 **Exam alerts** | Configurable phrase rules with context and reasons, plus an optional LLM pass (off by default) that removes false positives like "an *important* figure in history". |
 | 🖥️ **UI and CLI** | A Streamlit app with a seekable player, colored transcript, slide gallery and alerts tab, and a Typer CLI for scripting. |
@@ -68,9 +68,13 @@ Prerequisites: [uv](https://docs.astral.sh/uv/) and [FFmpeg](https://ffmpeg.org/
 # macOS:   brew install uv ffmpeg
 git clone https://github.com/OWNER/LectureLens.git
 cd LectureLens
-uv sync                       # Python 3.11 + pinned deps (CPU torch)
+uv sync                       # Python 3.11 + pinned deps (no torch needed)
 cp .env.example .env          # optional: data dir, tokens
 ```
+
+**On Windows you can also just double-click `start-lecturelens.cmd`.** It checks for uv
+and FFmpeg, installs everything on the first run, and opens the app in your browser.
+See [GETTING_STARTED.md](GETTING_STARTED.md) for a no-experience-needed walkthrough.
 
 ```bash
 uv run lecturelens ingest lecture.mp4          # process a recording
@@ -78,8 +82,8 @@ uv run lecturelens search "what is on the exam"
 uv run lecturelens ui                          # web UI at http://localhost:8501
 ```
 
-The first run downloads the Whisper (~145 MB) and embedding (~130 MB) models into the
-Hugging Face cache. After that everything works offline.
+The first run downloads the Whisper (~145 MB) and embedding (~70 MB, quantized ONNX)
+models. After that everything works offline.
 
 > **Repo in OneDrive or Dropbox?** Keep the virtualenv and data out of the synced folder:
 > set `UV_PROJECT_ENVIRONMENT` (e.g. `C:/Users/you/.venvs/lecturelens`) in your shell profile
@@ -150,7 +154,8 @@ Measured on the 78 s demo lecture (`scripts/make_demo.ps1`):
 | Audio extraction | 0.2 s | FFmpeg |
 | Transcription, `base.en` int8 | 17 s total (≈ 8 s decode, the rest is model load) | Clean TTS speech. Real lectures with noise run slower. Budget roughly 10–20 min per lecture hour. |
 | Slides | 0.6 s | 1 fps sampling at 320 px |
-| Index | < 1 s compute + **≈ 25 s to import torch/sentence-transformers** | The import is a fixed per-run cost on a slow CPU, and the first run after install is slower still while antivirus scans the new files. The UI pre-loads the model in the background. |
+| Index | a few seconds (+ one-time model download) | fastembed loads in about 2 s. It replaced sentence-transformers, which took about 25 s just to import torch on this CPU. |
+| Search (CLI, cold start) | 8 s end to end | Includes starting Python and opening the index. In the UI, searches after the first are near-instant. |
 | Diarization | — | **Off by default.** On CPU it takes roughly 1–2× the audio length and 1–2 GB RAM. |
 
 | Your hardware | Suggested settings |

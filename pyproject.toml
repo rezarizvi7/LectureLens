@@ -6,6 +6,7 @@ readme = "README.md"
 license = "MIT"
 requires-python = ">=3.11,<3.12"
 dependencies = [
+    "fastembed==0.9.0",
     "faster-whisper==1.2.1",
     "lancedb==0.40.0",
     "numpy==2.4.6",
@@ -14,9 +15,7 @@ dependencies = [
     "pydantic-settings==2.15.0",
     "pyyaml==6.0.3",
     "rich==15.0.0",
-    "sentence-transformers==6.1.0",
     "streamlit==1.66.0",
-    "torch==2.14.1",
     "typer==0.27.3",
 ]
 
@@ -28,7 +27,6 @@ lecturelens = "lecturelens.cli:app"
 # torch/torchaudio are pinned explicitly so pyannote can never silently move them.
 diarize = [
     "pyannote-audio==4.0.7",
-    "torch==2.14.1",
     "torchaudio==2.11.0",
 ]
 llm = [

@@ -53,8 +53,9 @@ def test_query_prompt_is_used_for_queries_only(indexed, fake_embedder):
     search("shortest paths", indexed)
     doc_calls = [c for c in fake_embedder.calls if c["n"] > 1]
     query_calls = [c for c in fake_embedder.calls if c["n"] == 1]
-    assert all(c["prompt"] is None for c in doc_calls)
-    assert query_calls[-1]["prompt"] == indexed.index.query_prompt
+    prompt = indexed.index.query_prompt
+    assert not any(t.startswith(prompt) for c in doc_calls for t in c["texts"])
+    assert query_calls[-1]["texts"] == [f"{prompt}shortest paths"]
 
 
 def test_reindexing_replaces_rows_not_duplicates(indexed):

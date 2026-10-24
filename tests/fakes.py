@@ -97,8 +97,10 @@ class FakeEmbedder:
     def __init__(self):
         self.calls: list[dict] = []
 
-    def encode(self, texts, prompt=None, **kwargs):
-        self.calls.append({"n": len(texts), "prompt": prompt})
+    def embed(self, texts, batch_size=256, **kwargs):
+        """Mimics fastembed.TextEmbedding.embed: yields one vector per text."""
+        texts = list(texts)
+        self.calls.append({"n": len(texts), "texts": texts})
         out = np.zeros((len(texts), self.dim), dtype=np.float32)
         for i, t in enumerate(texts):
             for tok in re.findall(r"\w+", t.lower()):
@@ -106,4 +108,4 @@ class FakeEmbedder:
                 out[i, h % self.dim] += 1.0
             norm = np.linalg.norm(out[i])
             out[i] = out[i] / norm if norm else out[i]
-        return out
+        yield from out

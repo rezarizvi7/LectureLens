@@ -1,10 +1,14 @@
-"""Local sentence-transformers embeddings (normalized, CPU by default)."""
+"""Local text embeddings with fastembed (ONNX Runtime, no torch).
+
+Normalized vectors; the BGE query instruction is prepended to queries only.
+"""
 
 from __future__ import annotations
 
 import logging
 import threading
 from functools import lru_cache
+from pathlib import Path
 
 import numpy as np
 
@@ -12,12 +16,16 @@ from lecturelens.config import IndexSettings
 
 log = logging.getLogger(__name__)
 
+# fastembed's default cache is in the system temp dir, which Windows cleanup can wipe.
+CACHE_DIR = Path.home() / ".cache" / "lecturelens" / "fastembed"
+
 
 def _load_embedder(model_name: str):
     """Isolated so tests can monkeypatch it (no downloads in CI)."""
-    from sentence_transformers import SentenceTransformer
+    from fastembed import TextEmbedding
 
-    return SentenceTransformer(model_name, device="cpu")
+    CACHE_DIR.mkdir(parents=True, exist_ok=True)
+    return TextEmbedding(model_name=model_name, cache_dir=str(CACHE_DIR))
 
 
 _load_lock = threading.Lock()
@@ -38,28 +46,17 @@ def get_embedder(model_name: str):
 get_embedder.cache_clear = _cached_embedder.cache_clear  # type: ignore[attr-defined]
 
 
-def embed_documents(texts: list[str], cfg: IndexSettings) -> np.ndarray:
+def _embed(texts: list[str], cfg: IndexSettings) -> np.ndarray:
     model = get_embedder(cfg.embedding_model)
-    vecs = model.encode(
-        texts,
-        batch_size=cfg.batch_size,
-        normalize_embeddings=True,
-        show_progress_bar=False,
-        convert_to_numpy=True,
-    )
-    return np.asarray(vecs, dtype=np.float32)
+    return np.asarray(list(model.embed(texts, batch_size=cfg.batch_size)), dtype=np.float32)
+
+
+def embed_documents(texts: list[str], cfg: IndexSettings) -> np.ndarray:
+    return _embed(texts, cfg)
 
 
 def embed_query(text: str, cfg: IndexSettings) -> np.ndarray:
-    model = get_embedder(cfg.embedding_model)
-    vec = model.encode(
-        [text],
-        prompt=cfg.query_prompt or None,
-        normalize_embeddings=True,
-        show_progress_bar=False,
-        convert_to_numpy=True,
-    )
-    return np.asarray(vec, dtype=np.float32)[0]
+    return _embed([f"{cfg.query_prompt}{text}"], cfg)[0]
 
 
 def release() -> None:

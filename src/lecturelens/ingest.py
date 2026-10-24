@@ -147,7 +147,7 @@ def ingest(video: Path, settings: Settings, *, force: bool = False) -> VideoPath
         _index,
         force=force,
         after=["chunk"],
-        fingerprint=fingerprint(settings.index.embedding_model),
+        fingerprint=fingerprint("fastembed", settings.index.embedding_model),
     )
 
     # --- slides --------------------------------------------------------------
