@@ -23,12 +23,23 @@ transcribe:
   drop_repeated_segments: true
 
 diarize:
-  enabled: false          # pyannote is slow and memory-hungry on CPU; enable with --diarize
-  model: pyannote/speaker-diarization-community-1   # pyannote.audio 4.x default; 3.1 also works
-  num_speakers: null
+  enabled: true           # who-spoke-when; --no-diarize to skip
+  backend: sherpa         # sherpa: token-free ONNX (default) | pyannote: optional extra + HF_TOKEN
+  num_speakers: null      # exact count if you know it
   min_speakers: null
   max_speakers: null
-  cpu_realtime_factor: 1.5   # rough seconds of compute per second of audio, for the ETA
+  # sherpa-onnx models (~35 MB, downloaded once to ~/.cache/lecturelens/diarization)
+  sherpa_segmentation_url: https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-segmentation-models/sherpa-onnx-pyannote-segmentation-3-0.tar.bz2
+  sherpa_segmentation_file: sherpa-onnx-pyannote-segmentation-3-0/model.onnx
+  sherpa_embedding_url: https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-recongition-models/wespeaker_en_voxceleb_resnet34_LM.onnx
+  cluster_threshold: 0.5  # lower = splits voices more eagerly; higher = merges similar voices
+  min_duration_on: 0.3    # ignore speech blips shorter than this (s)
+  min_duration_off: 0.5   # bridge pauses shorter than this within one speaker's turn (s)
+  num_threads: 4
+  sherpa_realtime_factor: 0.3   # measured ~0.28x real time on an i3 laptop, for the ETA
+  # pyannote backend
+  model: pyannote/speaker-diarization-community-1
+  cpu_realtime_factor: 1.5
 
 chunk:
   min_seconds: 45

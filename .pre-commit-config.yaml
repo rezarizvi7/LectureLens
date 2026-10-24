@@ -1,14 +1,14 @@
 repos:
   - repo: local
     hooks:
-      # Uses the project's pinned ruff (uv run) so hook and CI versions never drift.
+      # uvx runs the same pinned ruff as pyproject in its own env (never builds a .venv in the repo).
       - id: ruff
         name: ruff check
-        entry: uv run ruff check --fix
+        entry: uvx ruff@0.17.0 check --fix
         language: system
         types: [python]
       - id: ruff-format
         name: ruff format
-        entry: uv run ruff format
+        entry: uvx ruff@0.17.0 format
         language: system
         types: [python]

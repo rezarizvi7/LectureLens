@@ -37,12 +37,31 @@ class TranscribeSettings(BaseModel):
     drop_repeated_segments: bool = True
 
 
+SHERPA_RELEASES = "https://github.com/k2-fsa/sherpa-onnx/releases/download"
+
+
 class DiarizeSettings(BaseModel):
-    enabled: bool = False
-    model: str = "pyannote/speaker-diarization-community-1"
+    enabled: bool = True
+    backend: Literal["sherpa", "pyannote"] = "sherpa"
     num_speakers: int | None = None
     min_speakers: int | None = None
     max_speakers: int | None = None
+    # sherpa-onnx (default, token-free)
+    sherpa_segmentation_url: str = (
+        f"{SHERPA_RELEASES}/speaker-segmentation-models/"
+        "sherpa-onnx-pyannote-segmentation-3-0.tar.bz2"
+    )
+    sherpa_segmentation_file: str = "sherpa-onnx-pyannote-segmentation-3-0/model.onnx"
+    sherpa_embedding_url: str = (
+        f"{SHERPA_RELEASES}/speaker-recongition-models/wespeaker_en_voxceleb_resnet34_LM.onnx"
+    )
+    cluster_threshold: float = 0.5
+    min_duration_on: float = 0.3
+    min_duration_off: float = 0.5
+    num_threads: int = 4
+    sherpa_realtime_factor: float = 0.3
+    # pyannote (optional extra, needs HF_TOKEN)
+    model: str = "pyannote/speaker-diarization-community-1"
     cpu_realtime_factor: float = 1.5
 
 

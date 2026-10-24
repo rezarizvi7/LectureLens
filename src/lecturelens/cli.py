@@ -61,7 +61,7 @@ def ingest(
     force: Annotated[bool, typer.Option("--force", help="Re-run stages even if cached.")] = False,
     diarize: Annotated[
         bool | None,
-        typer.Option("--diarize/--no-diarize", help="Speaker labels (default from config)."),
+        typer.Option("--diarize/--no-diarize", help="Detect who is speaking (on by default)."),
     ] = None,
     num_speakers: Annotated[int | None, typer.Option(help="Exact speaker count hint.")] = None,
     min_speakers: Annotated[int | None, typer.Option(help="Minimum speakers hint.")] = None,

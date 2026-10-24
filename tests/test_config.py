@@ -21,7 +21,7 @@ def _isolate_env(monkeypatch, tmp_path):
 def test_repo_config_loads():
     s = load_settings(REPO_CONFIG)
     assert s.transcribe.model == "base.en"
-    assert s.diarize.enabled is False
+    assert s.diarize.enabled is True and s.diarize.backend == "sherpa"
     assert s.chunk.min_seconds < s.chunk.max_seconds
     assert "on the exam" in s.alerts.phrases
 

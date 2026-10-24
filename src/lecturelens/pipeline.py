@@ -37,11 +37,13 @@ def stale_reasons(
     stages = load_manifest(paths)["stages"]
     own = stages.get(name, {})
     reasons = []
-    if own.get("seq") is not None:
-        for up in after:
-            up_seq = stages.get(up, {}).get("seq")
-            if up_seq is not None and up_seq > own["seq"]:
-                reasons.append(f"{up} is newer")
+    own_seq = own.get("seq")
+    for up in after:
+        up_seq = stages.get(up, {}).get("seq")
+        # A record without a seq (made by an older version) can't prove it is newer than
+        # its upstream, so treat it as stale rather than silently keep stale results.
+        if up_seq is not None and (own_seq is None or up_seq > own_seq):
+            reasons.append(f"{up} is newer")
     recorded = own.get("fingerprint")
     if fingerprint is not None and recorded is not None and recorded != fingerprint:
         reasons.append("settings changed")

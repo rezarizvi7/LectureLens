@@ -15,6 +15,7 @@ dependencies = [
     "pydantic-settings==2.15.0",
     "pyyaml==6.0.3",
     "rich==15.0.0",
+    "sherpa-onnx==2.0.0",
     "streamlit==1.66.0",
     "typer==0.27.3",
 ]

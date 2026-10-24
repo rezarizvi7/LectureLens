@@ -64,9 +64,13 @@ def merge(transcript: dict[str, Any], diarization: dict[str, Any] | None) -> dic
     labeled = assign_speakers(words, turns)
     utterances = group_utterances(labeled, seg_ids)
     speakers = sorted({w["speaker"] for w in labeled}) or [DEFAULT_SPEAKER]
+    talk: dict[str, float] = dict.fromkeys(speakers, 0.0)
+    for u in utterances:
+        talk[u["speaker"]] += u["end"] - u["start"]
     return {
         "diarized": diarization is not None,
         "duration": transcript.get("duration"),
         "speakers": speakers,
+        "talk_seconds": {k: round(v, 2) for k, v in talk.items()},
         "utterances": utterances,
     }

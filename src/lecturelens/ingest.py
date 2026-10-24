@@ -84,7 +84,14 @@ def ingest(video: Path, settings: Settings, *, force: bool = False) -> VideoPath
             force=force,
             after=["audio"],
             fingerprint=fingerprint(
-                settings.diarize.model_dump(exclude={"enabled", "cpu_realtime_factor"})
+                settings.diarize.model_dump(
+                    exclude={
+                        "enabled",
+                        "cpu_realtime_factor",
+                        "sherpa_realtime_factor",
+                        "num_threads",
+                    }
+                )
             ),
         )
     elif not paths.diarization.exists():

@@ -103,3 +103,19 @@ def fake_embedder(monkeypatch):
     monkeypatch.setattr(embed, "_load_embedder", lambda name: model)
     yield model
     embed.get_embedder.cache_clear()
+
+
+@pytest.fixture(autouse=True)
+def fake_sherpa(monkeypatch):
+    """Every test gets a fake sherpa-onnx diarizer; nothing downloads models."""
+    from fakes import FAKE_TURNS
+    from lecturelens.stages import diarize
+
+    calls: list[int] = []
+
+    def _run(audio, cfg, num_clusters):
+        calls.append(num_clusters)
+        return [{"start": s, "end": e, "speaker": "S" + label[-1]} for s, e, label in FAKE_TURNS]
+
+    monkeypatch.setattr(diarize, "_run_sherpa", _run)
+    return calls
