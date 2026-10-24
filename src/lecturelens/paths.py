@@ -5,12 +5,15 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import time
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
 HASH_CHUNK_BYTES = 1 << 20
 VIDEO_ID_LENGTH = 16
+REPLACE_RETRIES = 20
+REPLACE_BACKOFF_SECONDS = 0.02
 
 
 def compute_video_id(path: Path) -> str:
@@ -63,6 +66,15 @@ class VideoPaths:
         return self.root / "chunks.json"
 
     @property
+    def progress(self) -> Path:
+        return self.root / "progress.json"
+
+    @property
+    def meta(self) -> Path:
+        """User-editable metadata (title, course); never written by the pipeline."""
+        return self.root / "meta.json"
+
+    @property
     def index_marker(self) -> Path:
         return self.root / "index.json"
 
@@ -94,7 +106,24 @@ def write_json_atomic(path: Path, data: Any) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix(path.suffix + ".tmp")
     tmp.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
-    os.replace(tmp, path)
+    replace_with_retry(tmp, path)
+
+
+def replace_with_retry(src: Path, dst: Path) -> None:
+    """os.replace, retrying briefly on Windows when another process has `dst` open.
+
+    Windows refuses to replace a file someone is reading (the web UI polls these JSON
+    files while an ingest writes them). Readers hold files for milliseconds, so a short
+    retry always gets through.
+    """
+    for attempt in range(REPLACE_RETRIES):
+        try:
+            os.replace(src, dst)
+            return
+        except PermissionError:
+            if attempt == REPLACE_RETRIES - 1:
+                raise
+            time.sleep(REPLACE_BACKOFF_SECONDS * (attempt + 1))
 
 
 def read_json(path: Path) -> Any:

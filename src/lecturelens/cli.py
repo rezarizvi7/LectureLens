@@ -191,15 +191,35 @@ def rename_speaker(
 @app.command()
 def ui(
     port: Annotated[int, typer.Option(help="Port for the web UI.")] = 8501,
+    open_browser: Annotated[
+        bool, typer.Option("--open/--no-open", help="Open the browser when ready.")
+    ] = True,
 ) -> None:
-    """Open the Streamlit web UI."""
-    import subprocess
-    import sys
+    """Open the web UI (localhost only)."""
+    import threading
+    import urllib.request
+    import webbrowser
 
-    app_path = Path(__file__).with_name("app.py")
-    cmd = [sys.executable, "-m", "streamlit", "run", str(app_path), "--server.port", str(port)]
-    log.info("starting UI on http://localhost:%d", port)
-    raise typer.Exit(subprocess.call(cmd))
+    import uvicorn
+
+    from lecturelens.web.api import create_app
+
+    url = f"http://127.0.0.1:{port}"
+
+    def _open_when_ready() -> None:
+        for _ in range(120):  # up to ~60 s on a slow first start
+            try:
+                urllib.request.urlopen(f"{url}/api/config", timeout=1)
+            except OSError:
+                threading.Event().wait(0.5)
+                continue
+            webbrowser.open(url)
+            return
+
+    log.info("LectureLens is running at %s  (close this window to stop)", url)
+    if open_browser:
+        threading.Thread(target=_open_when_ready, daemon=True).start()
+    uvicorn.run(create_app(state.settings), host="127.0.0.1", port=port, log_level="warning")
 
 
 @app.command("show-config")

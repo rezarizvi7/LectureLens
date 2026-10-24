@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>LectureLens</title>
+    <meta name="description" content="Search your lectures, jump to any moment, and find what's on the exam." />
+    <script>
+      // Apply the theme before first paint: saved choice, else the system preference.
+      (function () {
+        var saved = null;
+        try { saved = localStorage.getItem("ll-theme"); } catch (e) {}
+        var dark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+        document.documentElement.dataset.theme = saved || (dark ? "dark" : "light");
+      })();
+    </script>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238B96A5' stroke-width='1.75' stroke-linecap='round'%3E%3Ccircle cx='10.5' cy='10.5' r='6.5'/%3E%3Cpath d='M15.3 15.3 20 20'/%3E%3Ccircle cx='12' cy='9' r='1.9' fill='%23F5B83D' stroke='none'/%3E%3C/svg%3E" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap"
+    />
+    <link rel="stylesheet" href="/static/css/theme.css" />
+    <link rel="stylesheet" href="/static/css/app.css" />
+  </head>
+  <body>
+    <a class="sr-only" href="#main">Skip to content</a>
+    <header class="header" id="header">
+      <div class="header-inner">
+        <a class="brand" href="#/" aria-label="LectureLens home">
+          <svg class="lens" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true">
+            <circle cx="10.5" cy="10.5" r="6.5" />
+            <path d="M15.3 15.3 20 20" />
+            <circle cx="12" cy="9" r="1.9" fill="var(--accent)" stroke="none" />
+          </svg>
+          <span>Lecture<b>Lens</b></span>
+        </a>
+        <form class="header-search" id="global-search" role="search">
+          <label class="input-icon">
+            <span class="sr-only">Search all lectures</span>
+            <i data-lucide="search"></i>
+            <input class="input" id="global-q" type="search" placeholder="Search all lectures" autocomplete="off" />
+            <span class="kbd" aria-hidden="true">/</span>
+          </label>
+        </form>
+        <div class="header-actions">
+          <button class="btn btn-icon btn-ghost" id="theme-toggle" type="button" aria-label="Switch to light theme">
+            <i data-lucide="sun"></i>
+          </button>
+          <button class="btn btn-primary" id="upload-btn" type="button">
+            <i data-lucide="upload"></i><span class="label">Add lecture</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main id="main" tabindex="-1"></main>
+
+    <dialog id="upload-dialog" aria-labelledby="upload-title">
+      <div class="dialog-head">
+        <h2 id="upload-title">Add a lecture</h2>
+        <button class="btn btn-icon btn-sm btn-ghost" type="button" data-close aria-label="Close">
+          <i data-lucide="x"></i>
+        </button>
+      </div>
+      <div class="dialog-body" id="upload-dialog-body"></div>
+    </dialog>
+
+    <div class="toasts" id="toasts" role="status" aria-live="polite"></div>
+
+    <script src="/static/vendor/lucide.min.js"></script>
+    <script src="/static/js/app.js" type="module"></script>
+  </body>
+</html>

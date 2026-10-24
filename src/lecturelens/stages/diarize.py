@@ -21,6 +21,7 @@ from typing import Any
 
 import numpy as np
 
+from lecturelens import progress as report
 from lecturelens.config import DiarizeSettings
 from lecturelens.logging_setup import make_progress
 
@@ -111,6 +112,7 @@ def _run_sherpa(audio: np.ndarray, cfg: DiarizeSettings, num_clusters: int) -> l
 
         def callback(done: int, total: int) -> int:
             progress.update(task, completed=done, total=total)
+            report.update("diarize", done / max(total, 1))
             return 0  # 0 = keep going
 
         result = engine.process(audio, callback=callback).sort_by_start_time()

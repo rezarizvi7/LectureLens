@@ -9,6 +9,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from lecturelens import progress as report
 from lecturelens.paths import VideoPaths, read_json, write_json_atomic
 
 log = logging.getLogger(__name__)
@@ -75,6 +76,7 @@ def run_stage(
         log.info("%-12s stale (%s)", name, ", ".join(stale))
 
     log.info("%-12s running", name)
+    report.update(name, 0.0, force=True)
     started = time.perf_counter()
     result = fn()
     info = result if isinstance(result, dict) else {}

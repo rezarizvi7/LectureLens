@@ -8,6 +8,7 @@ import re
 from pathlib import Path
 from typing import Any
 
+from lecturelens import progress as report
 from lecturelens.config import TranscribeSettings
 from lecturelens.logging_setup import make_progress
 
@@ -119,6 +120,7 @@ def _run(model, wav: Path, cfg: TranscribeSettings, duration: float) -> tuple[li
         for seg in segments_iter:  # segments are generated lazily as decoding runs
             out.append(_segment_to_dict(seg, duration))
             progress.update(task, completed=min(seg.end, duration))
+            report.update("transcribe", seg.end / max(duration, 1e-6))
         progress.update(task, completed=duration)
     return out, info
 

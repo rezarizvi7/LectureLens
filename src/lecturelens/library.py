@@ -1,4 +1,4 @@
-"""Read-side helpers for ingested videos (used by the UI; no Streamlit imports)."""
+"""Read-side helpers for ingested videos (used by the web API)."""
 
 from __future__ import annotations
 
@@ -9,17 +9,6 @@ from typing import Any
 from lecturelens import speakers
 from lecturelens.paths import VideoPaths, list_videos, read_json
 from lecturelens.timefmt import hms
-
-SPEAKER_COLORS = (
-    "#2563eb",  # blue
-    "#db2777",  # pink
-    "#059669",  # green
-    "#d97706",  # amber
-    "#7c3aed",  # violet
-    "#0891b2",  # cyan
-    "#dc2626",  # red
-    "#4b5563",  # gray
-)
 
 
 def _read(path: Path, default: Any) -> Any:
@@ -85,17 +74,3 @@ def load_info(paths: VideoPaths) -> VideoInfo:
 
 def library(data_dir: Path) -> list[VideoInfo]:
     return [load_info(p) for p in list_videos(data_dir)]
-
-
-def speaker_color(label: str, labels: list[str]) -> str:
-    try:
-        i = sorted(labels).index(label)
-    except ValueError:
-        i = abs(hash(label))
-    return SPEAKER_COLORS[i % len(SPEAKER_COLORS)]
-
-
-def paginate(items: list, page: int, per_page: int) -> tuple[list, int]:
-    pages = max(1, -(-len(items) // per_page))
-    page = min(max(page, 1), pages)
-    return items[(page - 1) * per_page : page * per_page], pages

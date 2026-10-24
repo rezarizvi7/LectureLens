@@ -6,6 +6,7 @@ import logging
 from pathlib import Path
 
 from lecturelens import embed
+from lecturelens import progress as report
 from lecturelens.config import Settings
 from lecturelens.paths import (
     VideoPaths,
@@ -22,13 +23,26 @@ log = logging.getLogger(__name__)
 
 
 def ingest(video: Path, settings: Settings, *, force: bool = False) -> VideoPaths:
+    """Run every stage for `video`; progress is mirrored to <video>/progress.json."""
     video = video.resolve()
     if not video.exists():
         raise FileNotFoundError(video)
-
     log.info("hashing %s", video.name)
     video_id = compute_video_id(video)
     paths = VideoPaths.for_video(settings.data_dir, video_id).ensure()
+    report.start(paths.progress)
+    try:
+        _run_stages(video, video_id, paths, settings, force=force)
+    except BaseException as e:
+        report.finish(error=str(e).splitlines()[0] if str(e) else type(e).__name__)
+        raise
+    report.finish()
+    return paths
+
+
+def _run_stages(
+    video: Path, video_id: str, paths: VideoPaths, settings: Settings, *, force: bool
+) -> None:
     log.info("video_id=%s -> %s", video_id, paths.root)
 
     manifest = load_manifest(paths)
@@ -209,4 +223,3 @@ def ingest(video: Path, settings: Settings, *, force: bool = False) -> VideoPath
         after=["merge", "chunk"],
         fingerprint=fingerprint(settings.alerts.model_dump()),
     )
-    return paths

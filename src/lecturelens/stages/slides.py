@@ -20,6 +20,7 @@ from typing import Any
 import cv2
 import numpy as np
 
+from lecturelens import progress as report
 from lecturelens.config import SlideSettings
 from lecturelens.logging_setup import make_progress
 
@@ -171,6 +172,7 @@ def iter_samples(
                 next_t = t + step
                 if duration:
                     progress.update(task, completed=min(t, duration))
+                    report.update("slides", t / duration)
                 yield t, frame
     finally:
         cap.release()

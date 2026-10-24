@@ -1,0 +1,115 @@
+/* LectureLens design tokens — the single source of truth for color, type, space and motion.
+   Concept: "focus through a lens". Calm ink + warm paper, one amber "highlighter" accent. */
+
+:root {
+  /* type */
+  --font-ui: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-read: "Source Serif 4", "Source Serif Pro", Georgia, "Times New Roman", serif;
+  --font-mono: "JetBrains Mono", "Cascadia Mono", Consolas, ui-monospace, monospace;
+  --fs-display: 32px;
+  --fs-h1: 24px;
+  --fs-h2: 18px;
+  --fs-body: 15px;
+  --fs-small: 13px;
+  --fs-tiny: 12px;
+  --fs-read: 17px;
+  --lh-read: 1.7;
+  --tracking-tight: -0.02em;
+
+  /* space (8px grid) */
+  --s-1: 4px;
+  --s-2: 8px;
+  --s-3: 12px;
+  --s-4: 16px;
+  --s-5: 24px;
+  --s-6: 32px;
+  --s-7: 48px;
+  --s-8: 64px;
+  --content-max: 1200px;
+  --header-h: 64px;
+
+  /* shape */
+  --r-card: 12px;
+  --r-control: 8px;
+  --r-pill: 999px;
+  --r-mark: 3px;
+
+  /* motion */
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --t-fast: 150ms;
+  --t-med: 200ms;
+  --t-sweep: 380ms;
+
+  /* dark (default) */
+  color-scheme: dark;
+  --bg: #0d1117;
+  --surface: #151b23;
+  --surface-2: #1c2430;
+  --border: #2a3340;
+  --text: #e6eaf0;
+  --text-muted: #8b96a5;
+  --accent: #f5b83d;
+  --accent-hover: #ffc75a;
+  --accent-soft: rgba(245, 184, 61, 0.12);
+  --accent-ink: #1a1d23;
+  --focus: #5b9dff;
+  --exam: #ff6b6b;
+  --exam-text: #ff8a8a;
+  --exam-soft: rgba(255, 107, 107, 0.12);
+  --success: #3dd68c;
+  --success-soft: rgba(61, 214, 140, 0.12);
+  --header-bg: rgba(13, 17, 23, 0.82);
+  --shadow-card: none;
+  --shadow-pop: 0 0 0 1px var(--border);
+  --skeleton-a: #1a212b;
+  --skeleton-b: #232c38;
+
+  /* speaker colors: distinct from the amber accent and the exam red */
+  --spk-0: #5b9dff;
+  --spk-1: #3dd68c;
+  --spk-2: #4fc3d9;
+  --spk-3: #f28ab3;
+  --spk-4: #a99bf5;
+  --spk-5: #f59e5b;
+}
+
+/* light mode: warm paper, never pure white page background */
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg: #f7f6f2;
+  --surface: #ffffff;
+  --surface-2: #f0eee8;
+  --border: #e2ded5;
+  --text: #1a1d23;
+  --text-muted: #6b7280;
+  --accent: #d9971a;
+  --accent-hover: #e6a52a;
+  --accent-soft: rgba(217, 151, 26, 0.14);
+  --accent-ink: #1a1d23;
+  --focus: #2f6feb;
+  --exam: #e04848;
+  --exam-text: #b83232; /* AA on light tints */
+  --exam-soft: rgba(224, 72, 72, 0.1);
+  --success: #1f9d63;
+  --success-soft: rgba(31, 157, 99, 0.12);
+  --header-bg: rgba(247, 246, 242, 0.85);
+  --shadow-card: 0 1px 2px rgba(26, 29, 35, 0.04), 0 4px 16px rgba(26, 29, 35, 0.05);
+  --shadow-pop: 0 8px 28px rgba(26, 29, 35, 0.12), 0 0 0 1px var(--border);
+  --skeleton-a: #ece9e2;
+  --skeleton-b: #f4f2ec;
+
+  --spk-0: #2f6feb;
+  --spk-1: #1f9d63;
+  --spk-2: #0e8aa3;
+  --spk-3: #c2477b;
+  --spk-4: #6b5bd2;
+  --spk-5: #c26a1f;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --t-fast: 0ms;
+    --t-med: 0ms;
+    --t-sweep: 0ms;
+  }
+}

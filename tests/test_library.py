@@ -1,23 +1,7 @@
 import json
 
-from lecturelens.library import SPEAKER_COLORS, library, load_info, paginate, speaker_color
+from lecturelens.library import library, load_info
 from lecturelens.paths import VideoPaths
-
-
-def test_paginate_clamps_pages():
-    items = list(range(95))
-    page, pages = paginate(items, 1, 40)
-    assert page == list(range(40)) and pages == 3
-    assert paginate(items, 99, 40)[0] == list(range(80, 95))
-    assert paginate([], 1, 40) == ([], 1)
-
-
-def test_speaker_colors_are_stable_and_distinct():
-    labels = ["SPEAKER_01", "SPEAKER_00"]
-    a = speaker_color("SPEAKER_00", labels)
-    b = speaker_color("SPEAKER_01", labels)
-    assert a == SPEAKER_COLORS[0] and b == SPEAKER_COLORS[1]
-    assert speaker_color("SPEAKER_00", list(reversed(labels))) == a
 
 
 def test_load_info_and_library(tmp_path):

@@ -25,7 +25,7 @@ if errorlevel 1 (
 echo.
 echo  Starting LectureLens...
 echo  The very first start installs everything and can take several minutes.
-echo  Your browser will open at http://localhost:8501
+echo  Your browser opens by itself when it's ready: http://127.0.0.1:8501
 echo.
 uv sync --quiet --inexact
 if errorlevel 1 (
@@ -34,7 +34,5 @@ if errorlevel 1 (
     exit /b 1
 )
 
-rem Open the browser once the server has had a moment to start.
-start "" /min cmd /c "timeout /t 6 /nobreak >nul & start http://localhost:8501"
 uv run lecturelens ui
 pause

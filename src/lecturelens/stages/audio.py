@@ -3,13 +3,13 @@
 from __future__ import annotations
 
 import logging
-import os
 import shutil
 import subprocess
 import wave
 from pathlib import Path
 
 from lecturelens.config import AudioSettings
+from lecturelens.paths import replace_with_retry
 
 log = logging.getLogger(__name__)
 
@@ -63,7 +63,7 @@ def extract_audio(src: Path, dst: Path, cfg: AudioSettings) -> float:
     dst.parent.mkdir(parents=True, exist_ok=True)
     tmp = dst.with_name(dst.stem + ".partial.wav")
     _run(extract_audio_cmd(ffmpeg, src, tmp, cfg))
-    os.replace(tmp, dst)
+    replace_with_retry(tmp, dst)
     return wav_duration(dst)
 
 
