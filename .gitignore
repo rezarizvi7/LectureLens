@@ -1,37 +1,71 @@
-# Python
+# --- Python -------------------------------------------------------------------
 __pycache__/
 *.py[cod]
 .venv/
+venv/
 .pytest_cache/
 .ruff_cache/
+.mypy_cache/
 *.egg-info/
 dist/
 build/
+.coverage
+htmlcov/
 
-# Secrets
+# --- Secrets: never commit keys or tokens -------------------------------------
 .env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+credentials*.json
+secrets*.json
+*secret*
+!**/*secret*.py
+.netrc
 
-# Pipeline outputs and models
+# --- Pipeline outputs (processed lectures, indexes, uploads, caches) ----------
 data/
-models/
-*.wav
+uploads/
 lancedb/
+frames/
+*.partial
+*.tmp
+.cache/
+.git-rewrite/
 
-# Recordings (never commit lectures)
+# --- Model weights (downloaded at runtime, never committed) --------------------
+models/
+*.onnx
+*.pt
+*.pth
+*.ckpt
+*.safetensors
+*.gguf
+*.bin
+*.tar.bz2
+
+# --- Recordings and audio (never commit lectures) -----------------------------
 *.mp4
 *.mkv
 *.mov
-*.m4a
-*.mp3
-*.webm
+*.m4v
 *.avi
-!tests/fixtures/.gitkeep
+*.wmv
+*.webm
+*.wav
+*.mp3
+*.m4a
+*.aac
+*.flac
+*.ogg
 
-# Editors / OS
+# --- Editors / OS / local tooling ---------------------------------------------
 .vscode/
 .idea/
 .DS_Store
 Thumbs.db
-
-# Local tooling
 .claude/
+.streamlit/

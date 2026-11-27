@@ -1,6 +1,6 @@
 # LectureLens
 
-[![CI](https://github.com/OWNER/LectureLens/actions/workflows/ci.yml/badge.svg)](https://github.com/OWNER/LectureLens/actions/workflows/ci.yml)
+[![CI](https://github.com/rezarizvi7/LectureLens/actions/workflows/ci.yml/badge.svg)](https://github.com/rezarizvi7/LectureLens/actions/workflows/ci.yml)
 ![Python 3.11](https://img.shields.io/badge/python-3.11-blue)
 ![License: MIT](https://img.shields.io/badge/license-MIT-green)
 
@@ -70,7 +70,7 @@ Prerequisites: [uv](https://docs.astral.sh/uv/) and [FFmpeg](https://ffmpeg.org/
 ```bash
 # Windows: winget install --id astral-sh.uv -e ; winget install --id Gyan.FFmpeg -e
 # macOS:   brew install uv ffmpeg
-git clone https://github.com/OWNER/LectureLens.git
+git clone https://github.com/rezarizvi7/LectureLens.git
 cd LectureLens
 uv sync                       # Python 3.11 + pinned deps (no torch needed)
 uv run lecturelens ui         # opens http://127.0.0.1:8501 in your browser
